@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Signal mining | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">VIP and above</span><h1>Signal mining</h1>
+    <p class="text-secondary mb-0">Hit rate of scored signals, with a 95% interval. Moves are measured to the next bar close, before costs.</p></div></div>
+  <div class="kpis">
+    <div class="kpi"><i class="bi bi-bullseye"></i><small>Overall hit rate</small><strong>{% if overall.rate is not None %}{% widthratio overall.rate 1 100 %}%{% else %}&mdash;{% endif %}</strong><em>{{ overall.verdict }}</em></div>
+    <div class="kpi"><i class="bi bi-123"></i><small>Scored signals</small><strong>{{ overall.n }}</strong><em>Holds are not scored</em></div>
+    <div class="kpi"><i class="bi bi-arrows-expand-vertical"></i><small>95% range</small><strong>{% if overall.n %}{% widthratio overall.lo 1 100 %}&ndash;{% widthratio overall.hi 1 100 %}%{% else %}&mdash;{% endif %}</strong><em>Wilson interval</em></div>
+    <div class="kpi"><i class="bi bi-rulers"></i><small>Verdict needs</small><strong>{{ min_n }}+</strong><em>signals per slice</em></div>
+  </div>
+  <div class="panel p-3 mt-4 fx-up d2">
+    {% if rows %}<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+      <thead><tr><th>Symbol</th><th>TF</th><th>Direction</th><th>Signals</th><th>Hit rate</th><th>95% range</th><th>Mean move</th><th>Verdict</th></tr></thead>
+      <tbody>{% for r in rows %}<tr><td>{{ r.symbol }}</td><td>{{ r.timeframe }}</td><td><span class="pill pill-{{ r.direction }}">{{ r.direction|title }}</span></td><td>{{ r.n }}</td>
+        <td><b>{% widthratio r.rate 1 100 %}%</b></td><td>{% widthratio r.lo 1 100 %}&ndash;{% widthratio r.hi 1 100 %}%</td><td>{{ r.mean_return|floatformat:5 }}</td>
+        <td><span class="verdict-pill v-{{ r.verdict|slugify }}">{{ r.verdict }}</span></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="empty"><i class="bi bi-bezier2"></i><p>No scored signals yet. Signals are scored after the next bar closes.</p></div>{% endif %}
+  </div>
+  <div class="info-banner mt-4"><strong>Read this carefully.</strong> Every slice you look at is another chance to find luck. A green verdict is a lead to confirm out of sample, not proof. Mean move is gross of spread and commission. <a href="{% url 'core:technology_evaluation' %}">How we evaluate</a>.</div>
+</div></section>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Broker accounts | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Connect your resources</span><h1>Broker accounts</h1>
+    <p class="text-secondary mb-0">Register a demo account by number, then connect the bridge agent with its token.</p></div></div>
+
+  {% if not user.has_paid_access %}<div class="info-banner mb-4 fx-up">Registering an account is free. To <b>connect</b> it (the agent, models and Telegram alerts) you need a paid plan. <a href="{% url 'billing:pricing' %}">See plans</a>.</div>{% endif %}
+  <div class="row g-4">
+    <div class="col-lg-7">
+      {% for a in accounts %}
+      <a class="acct fx-up" href="{% url 'core:broker_detail' a.pk %}">
+        <span class="dot dot-{{ a.status }}"></span>
+        <span class="acct-main"><b>{{ a.label }}</b><small>{{ a.broker }} &middot; {{ a.server }} &middot; #{{ a.login }}</small></span>
+        <span class="acct-stat"><small>Equity</small><b>{% if a.equity is not None %}{{ a.equity|floatformat:2 }} {{ a.currency }}{% else %}&mdash;{% endif %}</b></span>
+        <span class="acct-stat"><small>Status</small><b class="st-{{ a.status }}">{{ a.status|title }}</b></span>
+        <i class="bi bi-chevron-right"></i>
+      </a>
+      {% empty %}
+      <div class="panel p-5 text-center fx-up"><div class="empty"><i class="bi bi-plug"></i><h5>No accounts yet</h5><p>Add your MetaTrader 5 demo account to get a connection token.</p></div></div>
+      {% endfor %}
+      <p class="small text-secondary mt-3">{{ accounts|length }} of {{ limit }} accounts used at your level.</p>
+    </div>
+    <div class="col-lg-5">
+      <div class="panel p-4 fx-up d1">
+        <h5 class="mb-1">Add a demo account</h5>
+        <p class="small text-secondary">Demo accounts only. <strong>Never enter a password</strong>; it stays in your MetaTrader 5 terminal.</p>
+        {% if remaining %}
+        <form method="post" novalidate>{% csrf_token %}
+          {% for field in form %}
+          <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+            {% if field.help_text %}<div class="form-text text-secondary">{{ field.help_text }}</div>{% endif %}{{ field.errors }}</div>
+          {% endfor %}
+          <button class="btn btn-gold w-100" type="submit">Register account <i class="bi bi-arrow-right"></i></button>
+        </form>
+        {% else %}
+        <div class="info-banner">You have used all {{ limit }} account{{ limit|pluralize }} for your level. Remove one, or <a href="{% url 'core:contact' %}">ask an administrator</a> about a higher level.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div></section>
+{% endblock %}

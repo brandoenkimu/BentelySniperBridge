@@ -1,0 +1,16 @@
+# Secrets and local data: never commit these
+.env
+*.env
+!.env.example
+db.sqlite3
+
+# Python and tooling
+__pycache__/
+*.pyc
+Sniper/
+.venv/
+venv/
+
+# Build output
+staticfiles/
+screenshots/

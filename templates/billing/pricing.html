@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Pricing | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<section class="page-hero" style="--hero-img: url('{% static 'img/bridge.svg' %}');">
+  <div class="container"><span class="eyebrow fx-up">Plans</span><h1 class="fx-up d1">Simple plans, paid with M-Pesa</h1>
+    <p class="lead fx-up d2">Plans unlock software tools for 30 days: models, your pre-filled agent and Telegram alerts. They do not promise any trading result.</p></div>
+</section>
+<section class="section"><div class="container">
+  {% if not payments_enabled %}<div class="info-banner mb-4">Online payments are being set up. Contact an administrator to activate a plan in the meantime.</div>{% endif %}
+  <div class="plan-grid">
+    <div class="plan-card fx-up">
+      <h3>Starter</h3><p class="plan-tag">Look around, for free</p>
+      <div class="plan-price"><strong>Free</strong></div>
+      <ul class="plan-feat"><li>Dashboard and profile</li><li>Google or email sign-in</li><li>1 broker account (registered, not connected)</li><li>Risk calculator and all public pages</li></ul>
+      {% if user.is_authenticated %}<span class="btn btn-ghost disabled w-100">Included</span>{% else %}<a class="btn btn-ghost w-100" href="{% url 'accounts:register' %}">Create free account</a>{% endif %}
+    </div>
+    {% for item in plans %}{% with plan=item.plan %}
+    <div class="plan-card {% if plan.role == 'vip' %}featured{% endif %} fx-up d{{ forloop.counter }}">
+      {% if plan.role == 'vip' %}<span class="plan-flag">Most chosen for research</span>{% endif %}
+      <h3>{{ plan.name }}</h3><p class="plan-tag">{{ plan.tagline }}</p>
+      <div class="plan-price"><span>KES</span><strong>{{ plan.price_kes }}</strong><em>/ {{ plan.duration_days }} days</em></div>
+      <ul class="plan-feat">{% for f in plan.feature_list %}<li>{{ f }}</li>{% endfor %}</ul>
+      {% if not user.is_authenticated %}
+        <a class="btn btn-gold w-100" href="{% url 'accounts:register' %}">Sign up to subscribe</a>
+      {% elif item.owned %}
+        <span class="btn btn-ghost disabled w-100"><i class="bi bi-check2-circle"></i> You have this level</span>
+      {% else %}
+        <form method="post" action="{% url 'billing:checkout' plan.code %}">{% csrf_token %}
+          <label class="form-label small" for="phone-{{ plan.code }}">M-Pesa number</label>
+          <input id="phone-{{ plan.code }}" name="phone" class="form-control dark mb-2" placeholder="0712345678" value="{{ user.phone }}" inputmode="tel" required>
+          <button class="btn btn-gold w-100" type="submit" {% if not payments_enabled %}disabled{% endif %}><i class="bi bi-phone"></i> Pay KES {{ plan.price_kes }} with M-Pesa</button>
+        </form>
+      {% endif %}
+    </div>
+    {% endwith %}{% endfor %}
+  </div>
+  <div class="sec-head mt-5 reveal"><span class="sec-num">01</span><h2 class="sec-title">How paying works</h2></div>
+  <div class="steps-grid">
+    <div class="step-card reveal"><span>1</span><h5>Enter your number</h5><p>Use the Safaricom number that has M-Pesa. Nothing is charged yet.</p></div>
+    <div class="step-card reveal d1"><span>2</span><h5>Approve on your phone</h5><p>A prompt appears. Enter your M-Pesa PIN. We never see your PIN.</p></div>
+    <div class="step-card reveal d2"><span>3</span><h5>It switches on</h5><p>Your plan, models and Telegram alerts activate in seconds, and the receipt is saved on your billing page.</p></div>
+  </div>
+  <p class="small text-secondary mt-4">Prices are set by the administrator. Plans are for access to software tools and research data, not investment advice. Backtests and demo results are simulated.</p>
+</div></section>
+{% endblock %}

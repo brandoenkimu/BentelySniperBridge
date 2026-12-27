@@ -1,0 +1,26 @@
+<div class="diagram reveal">
+<svg viewBox="0 0 1000 430" role="img" aria-label="Your PC with MetaTrader 5 and the bridge agent sends data over HTTPS to the website, which stores it in a hosted Postgres database and talks to Telegram.">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dg-head"/></marker></defs>
+  <rect class="dg-zone" x="16" y="30" width="300" height="330" rx="14"/><text class="dg-zl" x="36" y="62">YOUR WINDOWS PC OR VPS</text>
+  <rect class="dg-box" x="46" y="92" width="240" height="76" rx="10"/><text class="dg-t" x="166" y="126" text-anchor="middle">MetaTrader 5</text><text class="dg-s" x="166" y="148" text-anchor="middle">demo account, closed bars</text>
+  <rect class="dg-box dg-gold" x="46" y="226" width="240" height="100" rx="10"/><text class="dg-t" x="166" y="262" text-anchor="middle">Bridge agent</text><text class="dg-s" x="166" y="284" text-anchor="middle">model, risk rules, token</text><text class="dg-s" x="166" y="304" text-anchor="middle">password stays here</text>
+  <line class="dg-line" x1="166" y1="168" x2="166" y2="226" marker-end="url(#ar)"/>
+
+  <rect class="dg-zone" x="396" y="30" width="270" height="330" rx="14"/><text class="dg-zl" x="416" y="62">THE WEBSITE</text>
+  <rect class="dg-box" x="426" y="86" width="210" height="62" rx="10"/><text class="dg-t" x="531" y="123" text-anchor="middle">Token API</text>
+  <rect class="dg-box" x="426" y="170" width="210" height="62" rx="10"/><text class="dg-t" x="531" y="207" text-anchor="middle">Dashboard and roles</text>
+  <rect class="dg-box" x="426" y="254" width="210" height="62" rx="10"/><text class="dg-t" x="531" y="291" text-anchor="middle">Telegram webhook</text>
+  <path class="dg-line dg-gold-line" d="M286 276 C 340 276 340 117 426 117" marker-end="url(#ar)"/>
+  <text class="dg-s" x="352" y="205" text-anchor="middle" transform="rotate(-90 352 205)">HTTPS + Bearer token</text>
+
+  <rect class="dg-zone" x="746" y="30" width="238" height="330" rx="14"/><text class="dg-zl" x="766" y="62">HOSTED POSTGRES</text>
+  <rect class="dg-box" x="772" y="86" width="186" height="50" rx="10"/><text class="dg-t" x="865" y="117" text-anchor="middle">fact_bar</text>
+  <rect class="dg-box" x="772" y="152" width="186" height="50" rx="10"/><text class="dg-t" x="865" y="183" text-anchor="middle">fact_signal</text>
+  <rect class="dg-box" x="772" y="218" width="186" height="50" rx="10"/><text class="dg-t" x="865" y="249" text-anchor="middle">fact_equity</text>
+  <rect class="dg-box" x="772" y="284" width="186" height="50" rx="10"/><text class="dg-t" x="865" y="315" text-anchor="middle">dim_account</text>
+  <line class="dg-line" x1="636" y1="117" x2="746" y2="117" marker-end="url(#ar)"/>
+  <line class="dg-line" x1="636" y1="201" x2="746" y2="201" marker-end="url(#ar)"/>
+
+  <rect class="dg-box" x="426" y="382" width="210" height="40" rx="10"/><text class="dg-t" x="531" y="408" text-anchor="middle">Telegram</text>
+  <line class="dg-line" x1="531" y1="316" x2="531" y2="382" marker-end="url(#ar)"/>
+</svg></div>

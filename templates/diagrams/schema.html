@@ -1,0 +1,17 @@
+<div class="diagram reveal">
+<svg viewBox="0 0 1000 400" role="img" aria-label="Star schema: four fact tables in the centre joined to account, symbol, user and time dimensions.">
+  <g class="dg-line dg-dash">
+    <line x1="210" y1="200" x2="330" y2="130"/><line x1="210" y1="200" x2="330" y2="270"/>
+    <line x1="500" y1="60" x2="440" y2="110"/><line x1="500" y1="60" x2="560" y2="110"/>
+    <line x1="790" y1="200" x2="670" y2="130"/><line x1="790" y1="200" x2="670" y2="270"/>
+    <line x1="500" y1="340" x2="440" y2="290"/><line x1="500" y1="340" x2="560" y2="290"/>
+  </g>
+  <rect class="dg-box dg-gold" x="330" y="104" width="150" height="52" rx="8"/><text class="dg-t" x="405" y="136" text-anchor="middle">fact_signal</text>
+  <rect class="dg-box dg-gold" x="520" y="104" width="150" height="52" rx="8"/><text class="dg-t" x="595" y="136" text-anchor="middle">fact_trade</text>
+  <rect class="dg-box dg-gold" x="330" y="244" width="150" height="52" rx="8"/><text class="dg-t" x="405" y="276" text-anchor="middle">fact_equity</text>
+  <rect class="dg-box dg-gold" x="520" y="244" width="150" height="52" rx="8"/><text class="dg-t" x="595" y="276" text-anchor="middle">fact_bar</text>
+  <rect class="dg-box" x="60" y="170" width="150" height="60" rx="8"/><text class="dg-t" x="135" y="196" text-anchor="middle">dim_account</text><text class="dg-s" x="135" y="216" text-anchor="middle">number, server</text>
+  <rect class="dg-box" x="425" y="20" width="150" height="60" rx="8"/><text class="dg-t" x="500" y="46" text-anchor="middle">dim_symbol</text><text class="dg-s" x="500" y="66" text-anchor="middle">watchlist</text>
+  <rect class="dg-box" x="790" y="170" width="150" height="60" rx="8"/><text class="dg-t" x="865" y="196" text-anchor="middle">dim_user</text><text class="dg-s" x="865" y="216" text-anchor="middle">role, access</text>
+  <rect class="dg-box" x="425" y="320" width="150" height="60" rx="8"/><text class="dg-t" x="500" y="346" text-anchor="middle">dim_time</text><text class="dg-s" x="500" y="366" text-anchor="middle">bar and event time</text>
+</svg></div>

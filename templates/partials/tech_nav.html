@@ -1,0 +1,12 @@
+{% with p=request.resolver_match.url_name %}
+<div class="member-nav tech-nav"><div class="container"><nav aria-label="Technology">
+  <a class="{% if p == 'technology' %}active{% endif %}" href="{% url 'core:technology' %}">Overview</a>
+  <a class="{% if p == 'technology_models' %}active{% endif %}" href="{% url 'core:technology_models' %}">Models</a>
+  <a class="{% if p == 'technology_data_warehouse' %}active{% endif %}" href="{% url 'core:technology_data_warehouse' %}">Data warehouse</a>
+  <a class="{% if p == 'technology_evaluation' %}active{% endif %}" href="{% url 'core:technology_evaluation' %}">Evaluation</a>
+  <a class="{% if p == 'technology_quantum' %}active{% endif %}" href="{% url 'core:technology_quantum' %}">Quantum models</a>
+  <a class="{% if p == 'technology_ai_assistant' %}active{% endif %}" href="{% url 'core:technology_ai_assistant' %}">AI assistant</a>
+  <a class="{% if p == 'technology_bridge_api' %}active{% endif %}" href="{% url 'core:technology_bridge_api' %}">Bridge and API</a>
+  <a class="{% if p == 'technology_security' %}active{% endif %}" href="{% url 'core:technology_security' %}">Security</a>
+</nav></div></div>
+{% endwith %}

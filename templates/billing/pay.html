@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Payment | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<section class="section dashboard"><div class="container" style="max-width:560px">
+  <div class="panel p-5 text-center fx-up" id="pay" data-status="{% url 'billing:pay_status' payment.pk %}">
+    <div class="pay-icon" id="payIcon"><i class="bi bi-phone"></i></div>
+    <h2 class="h3" id="payTitle">Check your phone</h2>
+    <p class="text-secondary" id="payMsg">An M-Pesa prompt for <b>KES {{ payment.amount }}</b> was sent to {{ payment.phone }}. Enter your PIN to pay for the {{ payment.plan.name }} plan.</p>
+    <div class="pay-spinner" id="paySpinner"></div>
+    <p class="small text-secondary" id="payDetail"></p>
+    <div id="payActions" class="mt-3"></div>
+    <p class="small text-secondary mt-4 mb-0">Don't close this page. It updates by itself.</p>
+  </div>
+</div></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/pay.js' %}"></script>{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Data explorer | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Regular and above</span><h1>Data explorer</h1>
+    <p class="text-secondary mb-0">Filter any table. {{ total }} matching row{{ total|pluralize }}, showing the newest 100.</p></div></div>
+  <form class="panel p-3 filters fx-up d1" method="get">
+    <div><label class="form-label">Table</label><select name="table" class="form-select dark form-select-sm">{% for key, label in tables %}<option value="{{ key }}" {% if key == table %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label class="form-label">Symbol</label><input name="symbol" value="{{ symbol }}" class="form-control dark form-control-sm" placeholder="EURUSD"></div>
+    <div><label class="form-label">Period</label><select name="days" class="form-select dark form-select-sm">      <option value="1" {% if days == 1 %}selected{% endif %}>Last day</option><option value="7" {% if days == 7 %}selected{% endif %}>Last 7 days</option>
+      <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 days</option><option value="90" {% if days == 90 %}selected{% endif %}>Last 90 days</option><option value="365" {% if days == 365 %}selected{% endif %}>Last year</option></select></div>
+    <div class="filter-go"><button class="btn btn-gold btn-sm" type="submit">Apply</button>
+      {% if user.is_vvip_or_above %}<a class="btn btn-gold-outline btn-sm" href="{% url 'core:export_csv' table %}?symbol={{ symbol }}&days={{ days }}"><i class="bi bi-download"></i> CSV</a>
+      {% else %}<span class="small text-secondary"><i class="bi bi-lock"></i> CSV export: VVIP</span>{% endif %}</div>
+  </form>
+  <div class="panel p-3 mt-3 fx-up d2">
+    {% if rows %}<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+      <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="empty"><i class="bi bi-table"></i><p>No rows match these filters.</p></div>{% endif %}
+  </div>
+</div></section>
+{% endblock %}

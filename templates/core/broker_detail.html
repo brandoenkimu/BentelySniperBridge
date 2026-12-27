@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ account.label }} | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <a class="small" href="{% url 'core:brokers' %}"><i class="bi bi-arrow-left"></i> All broker accounts</a>
+  <div class="dash-head fx-up mt-2">
+    <div><span class="eyebrow">{{ account.broker }} &middot; {{ account.server }}</span>
+      <h1>{{ account.label }} <span class="status-chip st-{{ account.status }}"><span class="dot dot-{{ account.status }}"></span>{{ account.status|title }}</span></h1>
+      <p class="text-secondary mb-0">Account #{{ account.login }} &middot; {{ account.get_kind_display }} &middot; {{ account.currency }}{% if account.last_seen %} &middot; last seen {{ account.last_seen|timesince }} ago{% endif %}</p></div>
+  </div>
+
+  {% if token %}
+  <div class="token-box fx-up">
+    <h5><i class="bi bi-key"></i> Your connection token</h5>
+    <p class="small mb-2">Copy it now. It is shown once and stored only as a hash. Anyone with it can upload data as this account.</p>
+    <div class="code-wrap"><button class="code-copy" type="button" data-copy-target="tokenCode"><i class="bi bi-clipboard"></i> Copy</button><pre class="code"><code id="tokenCode">$env:BRIDGE_URL="{{ base_url }}"
+$env:BRIDGE_TOKEN="{{ token }}"
+$env:MT5_LOGIN="{{ account.login }}"
+$env:MT5_SERVER="{{ account.server }}"
+$env:MT5_PASSWORD="your demo password (stays on your PC)"
+python agent.py --once</code></pre></div>
+  </div>
+  {% endif %}
+
+  {% if not user.has_paid_access %}<div class="info-banner mb-3">This account cannot connect yet. A paid plan unlocks the agent, models and Telegram alerts. <a href="{% url 'billing:pricing' %}">See plans</a>.</div>{% endif %}
+  <div class="kpis">
+    <div class="kpi"><i class="bi bi-wallet2"></i><small>Balance</small><strong>{% if account.balance is not None %}{{ account.balance|floatformat:2 }}{% else %}&mdash;{% endif %}</strong><em>{{ account.currency }}</em></div>
+    <div class="kpi"><i class="bi bi-graph-up"></i><small>Equity</small><strong>{% if account.equity is not None %}{{ account.equity|floatformat:2 }}{% else %}&mdash;{% endif %}</strong><em>Latest snapshot</em></div>
+    <div class="kpi"><i class="bi bi-layers"></i><small>Open positions</small><strong>{{ account.open_positions }}</strong><em>{% if account.leverage %}Leverage 1:{{ account.leverage }}{% else %}Leverage unknown{% endif %}</em></div>
+    <div class="kpi"><i class="bi bi-key"></i><small>Token</small><strong class="mono">{{ account.token_prefix }}&hellip;</strong><em>Hashed at rest</em></div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-6"><div class="panel p-4 h-100">
+      <h5>Connect the agent</h5>
+      <ol class="plain-list small">
+        <li>Run MetaTrader 5 and log in to this demo account.</li>
+        <li>In the <code>bridge_agent</code> folder: <code>pip install -r requirements.txt</code>.</li>
+        <li>Easiest: use <a href="{% url 'core:downloads' %}">Downloads</a> to get an agent with all of this already filled in.</li>
+        <li>Run <code>python agent.py --once</code>. This page should turn Online.</li>
+        <li>Run <code>python agent.py</code> to repeat every few minutes.</li>
+      </ol>
+      <a class="small" href="{% url 'core:technology_bridge_api' %}">API documentation <i class="bi bi-arrow-right"></i></a>
+    </div></div>
+    <div class="col-lg-6"><div class="panel p-4 h-100">
+      <h5>Token and data</h5>
+      <p class="small text-secondary">Lost the token or think it leaked? Create a new one. The old one stops working immediately.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'core:broker_rotate' account.pk %}">{% csrf_token %}<button class="btn btn-gold-outline btn-sm" type="submit"><i class="bi bi-arrow-repeat"></i> New token</button></form>
+        <form method="post" action="{% url 'core:broker_delete' account.pk %}" onsubmit="return confirm('Delete this account and all of its data?');">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" type="submit"><i class="bi bi-trash"></i> Delete account and data</button></form>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-6"><div class="panel p-4 h-100"><h5>Recent snapshots</h5>
+      {% if snapshots %}<table class="table table-dark brand-table mb-0"><thead><tr><th>Time</th><th>Balance</th><th>Equity</th><th>Open</th></tr></thead><tbody>
+      {% for s in snapshots %}<tr><td>{{ s.created_at|date:"d M H:i" }}</td><td>{{ s.balance|floatformat:2 }}</td><td>{{ s.equity|floatformat:2 }}</td><td>{{ s.open_positions }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="empty"><i class="bi bi-hourglass"></i><p>Waiting for the first snapshot.</p></div>{% endif %}</div></div>
+    <div class="col-lg-6"><div class="panel p-4 h-100"><h5>Signals from this account</h5>
+      {% if signals %}<table class="table table-dark brand-table mb-0"><thead><tr><th>Time</th><th>Symbol</th><th>Direction</th><th>P(up)</th></tr></thead><tbody>
+      {% for s in signals %}<tr><td>{{ s.created_at|date:"d M H:i" }}</td><td>{{ s.symbol }} {{ s.timeframe }}</td><td><span class="pill pill-{{ s.direction }}">{{ s.get_direction_display }}</span></td><td>{{ s.probability_up|floatformat:3 }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<div class="empty"><i class="bi bi-activity"></i><p>No signals yet.</p></div>{% endif %}</div></div>
+  </div>
+</div></section>
+{% endblock %}

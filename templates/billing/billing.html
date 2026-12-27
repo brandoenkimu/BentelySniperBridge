@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Plan and billing | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Billing</span><h1>Plan and billing</h1>
+    <p class="text-secondary mb-0">Your level now: <span class="role-badge role-{{ user.effective_role }}">{{ user.effective_role_display }}</span></p></div>
+    <div class="dash-actions"><a class="btn btn-gold" href="{% url 'billing:pricing' %}"><i class="bi bi-credit-card"></i> {% if subscriptions %}Renew or upgrade{% else %}See plans{% endif %}</a></div></div>
+  <div class="row g-4">
+    <div class="col-lg-5"><div class="panel p-4 fx-up d1"><h5>Active plans</h5>
+      {% for s in subscriptions %}<div class="conn"><span class="dot dot-online"></span><span class="conn-main"><b>{{ s.plan.name }}</b><small>from {{ s.starts_at|date:"d M Y" }}, source {{ s.source }}</small></span><span class="conn-val">until {{ s.expires_at|date:"d M Y" }}</span></div>
+      {% empty %}<div class="empty"><i class="bi bi-credit-card"></i><p>You are on the free Starter level.</p></div>{% endfor %}
+    </div></div>
+    <div class="col-lg-7"><div class="panel p-4 fx-up d2"><h5>Payments</h5>
+      {% if payments %}<div class="table-responsive"><table class="table table-dark brand-table mb-0"><thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>
+        {% for p in payments %}<tr><td>{{ p.created_at|date:"d M Y H:i" }}</td><td>{{ p.plan.name }}</td><td>KES {{ p.amount }}</td>
+          <td><span class="verdict-pill {% if p.status == 'success' %}v-above-chance-before-costs{% elif p.status == 'pending' %}{% else %}v-below-chance{% endif %}">{{ p.get_status_display }}</span></td><td>{{ p.mpesa_receipt|default:"-" }}</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<div class="empty"><i class="bi bi-receipt"></i><p>No payments yet.</p></div>{% endif %}
+    </div></div>
+  </div>
+</div></section>
+{% endblock %}

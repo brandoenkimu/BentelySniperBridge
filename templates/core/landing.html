@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<!-- Hero -->
+<section class="hero" id="top">
+  <div class="hero-bg" style="--hero-img: url('{% static 'img/bridge.svg' %}');"></div>
+  <canvas id="market-canvas" aria-hidden="true"></canvas>
+  <div class="hero-shade"></div>
+  <div class="container hero-content">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="eyebrow fx-up">Research &middot; Data warehouse &middot; Demo first</span>
+        <h1 class="hero-title">
+          <span class="line"><span>Test First.</span></span>
+          <span class="line"><span class="gold">Trade With</span></span>
+          <span class="line"><span>Discipline.</span></span>
+        </h1>
+        <p class="hero-sub fx-up d3">{{ BRAND_NAME }} connects your MetaTrader 5 demo account to a transparent ML signal model, a data warehouse that scores every signal, and a dashboard that shows what worked and what didn't.</p>
+        <div class="d-flex flex-wrap align-items-center gap-3 fx-up d4">
+          {% if user.is_authenticated %}
+            <a class="btn btn-gold btn-lg" href="{% url 'core:dashboard' %}">Open dashboard <i class="bi bi-arrow-right"></i></a>
+          {% else %}
+            <a class="btn btn-gold btn-lg" href="{% url 'accounts:register' %}">Create free account <i class="bi bi-arrow-right"></i></a>
+          {% endif %}
+          <a class="btn btn-ghost btn-lg" href="{% url 'core:how_it_works' %}"><i class="bi bi-play-circle me-2"></i>How it works</a>
+          <a class="btn-round" href="{% url 'core:risk_calculator' %}" aria-label="Risk calculator"><i class="bi bi-calculator"></i></a>
+        </div>
+      </div>
+      <div class="col-lg-5 fx-up d5">
+        <div class="quote-card tilt">
+          <i class="bi bi-quote q-mark"></i>
+          <div class="q-slides">
+            <p class="q active">Test first. <em>Trade later.</em></p>
+            <p class="q">Risk is sized <em>before</em> the trade, not after it.</p>
+            <p class="q">Every signal is logged and scored, <em>including the holds.</em></p>
+          </div>
+          <div class="dots"><span class="on"></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats -->
+<div class="container stats-wrap">
+  <div class="stats reveal">
+    <div class="stat"><i class="bi bi-shield-check"></i><div><strong data-count="100" data-suffix="%">100%</strong><span>Demo-only execution</span></div></div>
+    <div class="stat"><i class="bi bi-sliders"></i><div><strong data-count="0.5" data-decimals="1" data-suffix="%">0.5%</strong><span>Max risk per trade</span></div></div>
+    <div class="stat"><i class="bi bi-hourglass-split"></i><div><strong data-count="2" data-suffix="%">2%</strong><span>Daily loss stop</span></div></div>
+    <div class="stat"><i class="bi bi-clock-history"></i><div><strong data-count="9">9</strong><span>Timeframes, M1 to MN1</span></div></div>
+  </div>
+</div>
+
+<!-- Ticker -->
+<div class="container">
+  <div class="ticker" aria-hidden="true"><div class="ticker-track">
+    {% for _ in "ab" %}<span>EURUSD</span><span>GBPUSD</span><span>USDJPY</span><span>AUDUSD</span><span>USDCAD</span><span>USDCHF</span><span>NZDUSD</span><span>EURGBP</span><span>XAUUSD</span><span>US30</span><span>NAS100</span><span>BTCUSD</span>{% endfor %}
+  </div></div>
+  <p class="text-secondary small mt-2 mb-0">Examples only. The symbols you can score depend on your broker.</p>
+</div>
+
+<!-- Bento -->
+<section id="toolkit" class="section">
+  <div class="container">
+    <div class="sec-head reveal"><span class="sec-num">01</span><h2 class="sec-title">Built for testing first</h2></div>
+    <div class="bento">
+      <div class="tool spot big reveal">
+        <i class="bi bi-graph-up-arrow"></i><h5>ML signal engine</h5>
+        <p>Probability-based buy, sell or hold from a model trained only on closed bars from the past. Every output is stored, including the holds.</p>
+        <svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C30 60 40 30 70 40 S110 75 140 50 S190 10 220 30 S270 55 300 20" fill="none" stroke="#f2c230" stroke-width="2.5"/></svg>
+      </div>
+      <div class="tool spot reveal d1"><i class="bi bi-database"></i><h5>Data warehouse</h5><p>Bars, signals, trades and snapshots, scored as each next bar closes.</p></div>
+      <div class="tool spot reveal d2"><i class="bi bi-plug"></i><h5>Your account, connected</h5><p>Register a demo account by number and push data with a token.</p></div>
+      <div class="tool spot wide reveal d1"><i class="bi bi-shield-check"></i><h5>Hard risk limits</h5><p>Per-trade risk, a daily loss stop, an open-position cap and a minimum-lot check, enforced in code.</p></div>
+      <div class="tool spot reveal d2"><i class="bi bi-telegram"></i><h5>Telegram</h5><p>Alerts with an allow-list.</p></div>
+      <div class="tool spot reveal d3"><i class="bi bi-bezier2"></i><h5>Signal mining</h5><p>Hit rates with honest intervals.</p></div>
+    </div>
+    <div class="mt-4 reveal"><a class="btn btn-gold-outline" href="{% url 'core:features' %}">All features <i class="bi bi-arrow-right"></i></a></div>
+  </div>
+</section>
+
+<!-- Product preview -->
+<section id="preview" class="section section-band">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-5 reveal">
+        <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">One place to see it all</h2></div>
+        <p class="text-secondary">Your connected accounts, equity, signals per day, the warehouse and the mining results, in one command centre. Every feature you can open is listed there, and the ones you can't are marked with the level that unlocks them.</p>
+        <ul class="check-list">
+          <li><i class="bi bi-check2-circle"></i>Account status and equity from your own agent</li>
+          <li><i class="bi bi-check2-circle"></i>Hit rates with honest confidence intervals</li>
+          <li><i class="bi bi-check2-circle"></i>Data freshness for every warehouse table</li>
+        </ul>
+        <a class="btn btn-gold-outline" href="{% url 'accounts:register' %}">Open your dashboard <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="col-lg-7 reveal d1">
+        <figure class="browser">
+          <div class="browser-bar"><span></span><span></span><span></span><em>bentelysniperbridge / dashboard</em></div>
+          <img src="{% static 'img/dashboard-preview.webp' %}" width="1440" height="900" loading="lazy" alt="The BentelySniperBridge dashboard showing key figures, an equity chart and connected accounts, with sample data">
+          <figcaption>Sample data, for illustration.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Journey -->
+<section id="journey" class="section section-band">
+  <div class="container">
+    <div class="row g-4 align-items-end mb-4">
+      <div class="col-lg-5 reveal"><div class="sec-head mb-0"><span class="sec-num">03</span><h2 class="sec-title mb-0">From idea to cautious live use</h2></div></div>
+      <div class="col-lg-7 reveal d1"><p class="text-secondary mb-0">Most strategies fail somewhere on this path. Each stage exists to find that out early, while it is cheap.</p></div>
+    </div>
+    <div class="timeline reveal">
+      <div class="t-step"><b>01</b><h6>Research</h6><p>Define a testable idea.</p></div>
+      <div class="t-step"><b>02</b><h6>Backtest</h6><p>Include spread and slippage.</p></div>
+      <div class="t-step"><b>03</b><h6>Walk-forward</h6><p>Test on unseen data.</p></div>
+      <div class="t-step"><b>04</b><h6>Demo forward-test</h6><p>Months, not days.</p></div>
+      <div class="t-step"><b>05</b><h6>Small live size</h6><p>Only if all else holds.</p></div>
+      <div class="t-step"><b>06</b><h6>Review</h6><p>Stop if the edge fades.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Technology -->
+<section class="section">
+  <div class="container">
+    <div class="sec-head reveal"><span class="sec-num">04</span><h2 class="sec-title">The technology, explained</h2></div>
+    <div class="card-grid">
+      <a class="tool spot reveal" href="{% url 'core:technology_models' %}"><i class="bi bi-cpu"></i><h5>Models</h5><p>A tested baseline today, boosting and regime filters next.</p></a>
+      <a class="tool spot reveal d1" href="{% url 'core:technology_data_warehouse' %}"><i class="bi bi-database"></i><h5>Data warehouse</h5><p>Star schema, outcome scoring and mining.</p></a>
+      <a class="tool spot reveal d2" href="{% url 'core:technology_bridge_api' %}"><i class="bi bi-plug"></i><h5>Bridge and API</h5><p>The agent beside MetaTrader 5, and a token API.</p></a>
+      <a class="tool spot reveal" href="{% url 'core:technology_evaluation' %}"><i class="bi bi-clipboard-data"></i><h5>Evaluation</h5><p>Walk-forward testing and gates before live money.</p></a>
+      <a class="tool spot reveal d1" href="{% url 'core:technology_quantum' %}"><i class="bi bi-radar"></i><h5>Quantum models</h5><p>Two simulated quantum models, tested like the rest.</p></a>
+      <a class="tool spot reveal d2" href="{% url 'billing:pricing' %}"><i class="bi bi-credit-card"></i><h5>Plans</h5><p>Pay with M-Pesa. Unlocks models, your agent and Telegram.</p></a>
+    </div>
+  </div>
+</section>
+
+<!-- Guest vs member -->
+<section id="roles" class="section section-band">
+  <div class="container">
+    <div class="sec-head reveal"><span class="sec-num">05</span><h2 class="sec-title">What you see, and what unlocks</h2></div>
+    <div class="two-col">
+      <div class="panel p-4 reveal">
+        <h5><i class="bi bi-person me-2 gold"></i>As a guest</h5>
+        <ul class="check-list mt-3">
+          <li><i class="bi bi-check2-circle"></i>Features, markets, technology and research notes</li>
+          <li><i class="bi bi-check2-circle"></i>Risk calculator for your account size</li>
+          <li><i class="bi bi-check2-circle"></i>FAQ and contact</li>
+          <li><i class="bi bi-lock"></i><span class="text-secondary">Dashboard, signals and tools need an account</span></li>
+        </ul>
+        <a class="btn btn-gold mt-2" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="panel p-4 reveal d1">
+        <h5><i class="bi bi-people me-2 gold"></i>As a member</h5>
+        <ul class="role-list mt-3">
+          <li><span class="role-badge role-starter">Starter</span>Dashboard, 1 broker account, latest 10 signals</li>
+          <li><span class="role-badge role-regular">Regular</span>2 accounts, signal history, data warehouse, explorer</li>
+          <li><span class="role-badge role-vip">VIP</span>5 accounts, signal mining, trade log, performance</li>
+          <li><span class="role-badge role-vvip">VVIP</span>10 accounts, research lab, CSV exports</li>
+          <li><span class="role-badge role-admin">Admin</span>User management, platform overview</li>
+        </ul>
+        <a class="btn btn-gold-outline mt-2" href="{% url 'core:access' %}">Compare levels <i class="bi bi-arrow-right"></i></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Telegram -->
+<section id="telegram" class="section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6 reveal">
+        <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Alerts where you already are</h2></div>
+        <p class="text-secondary">Send <code>/start</code> to get your chat ID. Signal and demo-order notices arrive automatically, and <code>/status</code> works only for chats the administrator allows.</p>
+        <a class="btn btn-gold-outline" href="{% url 'core:telegram_bot' %}">Set up the bot <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="col-lg-6 reveal d1">
+        <div class="chat-mock">
+          <div class="bubble in">/start</div>
+          <div class="bubble out">Welcome to {{ BRAND_NAME }}. Your chat id: 123456789</div>
+          <div class="bubble in">/status</div>
+          <div class="bubble out">Latest: EURUSD H1 HOLD. Model output only.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section cta">
+  <div class="container text-center reveal">
+    <h2 class="display-6 fw-bold mb-3">Start by testing, <span class="gold-serif">not trusting.</span></h2>
+    <p class="text-secondary mb-4">Create an account, connect a demo account, and let the warehouse tell you what the model really does.</p>
+    <a class="btn btn-gold btn-lg" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>
+  </div>
+</section>
+{% endblock %}

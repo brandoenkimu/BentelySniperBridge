@@ -1,0 +1,9 @@
+.venv
+Sniper
+venv
+__pycache__
+*.pyc
+db.sqlite3
+screenshots
+docs
+.env

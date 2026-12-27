@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Dashboard | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+
+  <div class="dash-head fx-up">
+    <div>
+      <span class="eyebrow">Command centre</span>
+      <h1>Good day, <span class="gold-serif">{{ user.username }}</span></h1>
+      <p class="text-secondary mb-0"><span class="role-badge role-{{ user.effective_role }}">{{ user.effective_role_display }}</span> &nbsp;Everything on the platform, in one place.</p>
+    </div>
+    <div class="dash-actions">
+      <a class="btn btn-gold" href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i> {% if accounts %}Broker accounts{% else %}Connect an account{% endif %}</a>
+      {% if user.is_regular_or_above %}<a class="btn btn-ghost" href="{% url 'core:explorer' %}"><i class="bi bi-table"></i> Explore data</a>{% endif %}
+      <a class="btn btn-ghost" href="{% url 'core:risk_calculator' %}"><i class="bi bi-calculator"></i> Risk calculator</a>
+    </div>
+  </div>
+
+  {% if not onboarding.complete %}
+  <div class="panel p-4 mb-3 onboard fx-up">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="mb-0">Get set up</h5><span class="small text-secondary">{{ onboarding.done }} of {{ onboarding.total }} done</span></div>
+    <div class="progress-line"><span style="width: {{ onboarding.percent }}%"></span></div>
+    <div class="steps-row">
+      {% for st in onboarding.steps %}<div class="ob-step {% if st.done %}done{% endif %}"><i class="bi {% if st.done %}bi-check-circle-fill{% else %}bi-circle{% endif %}"></i>
+        <div><b>{{ st.title }}</b><small>{{ st.text }}</small>{% if not st.done and st.url %}<a class="btn btn-gold-outline btn-sm" href="{{ st.url }}">{{ st.cta }}</a>{% endif %}</div></div>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi spot fx-up d1"><i class="bi bi-plug"></i><small>Broker accounts</small><strong>{{ accounts_online }}<span class="muted"> online / {{ accounts|length }}</span></strong><em>Limit {{ account_limit }} at your level</em></div>
+    <div class="kpi spot fx-up d2"><i class="bi bi-activity"></i><small>Signals, last 7 days</small><strong>{{ signals_7d }}</strong><em>Platform-wide plus your own</em></div>
+    <div class="kpi spot fx-up d3"><i class="bi bi-bullseye"></i><small>Hit rate (scored signals)</small>
+      <strong>{% if overall.rate is not None %}{% widthratio overall.rate 1 100 %}%{% else %}&mdash;{% endif %}</strong>
+      <em>{% if overall.n %}n = {{ overall.n }}, 95% range {% widthratio overall.lo 1 100 %}&ndash;{% widthratio overall.hi 1 100 %}%. {{ overall.verdict }}{% else %}Scored once the next bar closes{% endif %}</em></div>
+    <div class="kpi spot fx-up d4"><i class="bi bi-database"></i><small>Warehouse rows</small><strong>{{ rows_total }}</strong><em>Across {{ stats|length }} tables</em></div>
+  </div>
+
+  <div class="dash-grid">
+    <!-- Equity -->
+    <div class="panel p-4 span-8 fx-up d2">
+      <div class="panel-head"><h5>Account equity</h5>
+        {% if accounts|length > 1 %}
+        <form method="get"><select name="account" class="form-select dark form-select-sm" onchange="this.form.submit()" aria-label="Choose account">
+          {% for a in accounts %}<option value="{{ a.pk }}" {% if a.pk == selected.pk %}selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></form>
+        {% elif selected %}<span class="small text-secondary">{{ selected.label }}</span>{% endif %}
+      </div>
+      {% if chart.equity.values %}<div class="chart-box"><canvas id="equityChart"></canvas></div>
+      {% else %}<div class="empty"><i class="bi bi-graph-up"></i><p>{% if selected %}No snapshots yet. Run the agent once and equity appears here.{% else %}Connect a demo account to see its equity curve.{% endif %}</p>
+        <a class="btn btn-gold-outline btn-sm" href="{% url 'core:brokers' %}">{% if selected %}Connection steps{% else %}Add broker account{% endif %}</a></div>{% endif %}
+    </div>
+
+    <!-- Connections -->
+    <div class="panel p-4 span-4 fx-up d3">
+      <div class="panel-head"><h5>Connections</h5><a class="small" href="{% url 'core:brokers' %}">Manage</a></div>
+      {% for a in accounts %}
+      <a class="conn" href="{% url 'core:broker_detail' a.pk %}">
+        <span class="dot dot-{{ a.status }}"></span>
+        <span class="conn-main"><b>{{ a.label }}</b><small>{{ a.server }} &middot; {{ a.login }}</small></span>
+        <span class="conn-val">{% if a.equity is not None %}{{ a.equity|floatformat:2 }}<small>{{ a.currency }}</small>{% else %}<small>no data</small>{% endif %}</span>
+      </a>
+      {% empty %}<div class="empty"><i class="bi bi-plug"></i><p>No accounts connected yet.</p></div>{% endfor %}
+    </div>
+
+    <!-- Signals per day -->
+    <div class="panel p-4 span-6 fx-up d2">
+      <div class="panel-head"><h5>Signals per day</h5><span class="small text-secondary">Last 14 days</span></div>
+      <div class="chart-box short"><canvas id="dailyChart"></canvas></div>
+    </div>
+    <div class="panel p-4 span-3 fx-up d3">
+      <div class="panel-head"><h5>Direction mix</h5></div>
+      <div class="chart-box short"><canvas id="mixChart"></canvas></div>
+    </div>
+    <div class="panel p-4 span-3 fx-up d4">
+      <div class="panel-head"><h5>Data freshness</h5></div>
+      <ul class="fresh">
+        {% for s in stats %}<li><span>{{ s.name }}</span><b>{{ s.rows }}</b><small>{% if s.latest %}{{ s.latest|timesince }} ago{% else %}empty{% endif %}</small></li>{% endfor %}
+      </ul>
+    </div>
+
+    <!-- Recent signals -->
+    <div class="panel p-4 span-8 fx-up d3">
+      <div class="panel-head"><h5>Recent signals</h5><a class="small" href="{% url 'core:signals' %}">View all</a></div>
+      {% if recent %}
+      <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+        <thead><tr><th>Time (UTC)</th><th>Symbol</th><th>TF</th><th>Direction</th><th>P(up)</th><th>Outcome</th></tr></thead>
+        <tbody>{% for s in recent %}<tr><td>{{ s.created_at|date:"d M H:i" }}</td><td>{{ s.symbol }}</td><td>{{ s.timeframe }}</td>
+          <td><span class="pill pill-{{ s.direction }}">{{ s.get_direction_display }}</span></td><td>{{ s.probability_up|floatformat:3 }}</td>
+          <td>{% if s.hit is None %}<span class="text-secondary">{% if s.direction == "hold" %}n/a{% else %}pending{% endif %}</span>{% elif s.hit %}<span class="yes">Hit</span>{% else %}<span class="miss">Miss</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="empty"><i class="bi bi-activity"></i><p>No signals yet.</p></div>{% endif %}
+    </div>
+
+    <!-- Mining -->
+    <div class="panel p-4 span-4 fx-up d4">
+      <div class="panel-head"><h5>Signal mining</h5>{% if user.is_vip_or_above %}<a class="small" href="{% url 'core:mining' %}">Full report</a>{% endif %}</div>
+      {% if user.is_vip_or_above %}
+        {% for r in mining %}<div class="mine"><b>{{ r.symbol }} {{ r.timeframe }} <span class="pill pill-{{ r.direction }}">{{ r.direction|title }}</span></b>
+          <span>{% widthratio r.rate 1 100 %}% <small>n={{ r.n }}</small></span><small class="verdict-s">{{ r.verdict }}</small></div>
+        {% empty %}<div class="empty"><i class="bi bi-bezier2"></i><p>Nothing scored yet.</p></div>{% endfor %}
+      {% else %}
+        <div class="locked"><i class="bi bi-lock"></i><p>Signal mining unlocks at VIP.</p><a class="btn btn-gold-outline btn-sm" href="{% url 'core:access' %}">See levels</a></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- All features -->
+  <div class="sec-head mt-5 fx-up"><span class="sec-num">&#8734;</span><h2 class="sec-title">Everything on the platform</h2></div>
+  <div class="feature-groups">
+    {% for group, items in feature_groups %}
+    <div class="fgroup fx-up">
+      <h6>{{ group }}</h6>
+      {% for f in items %}
+        {% if f.unlocked %}
+        <a class="feat" href="{% url f.route %}"><i class="bi {{ f.icon }}"></i><span><b>{{ f.title }}</b><small>{{ f.text }}</small></span></a>
+        {% else %}
+        <a class="feat locked-feat" href="{% url 'core:access' %}"><i class="bi {{ f.icon }}"></i><span><b>{{ f.title }}</b><small>{{ f.text }}</small></span><em><i class="bi bi-lock"></i> {{ f.min_label }}</em></a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div></section>
+{{ chart|json_script:"chart-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/chartjs/chart.umd.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

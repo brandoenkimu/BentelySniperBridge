@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Risk calculator | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<section class="page-hero" style="--hero-img: url('{% static 'img/bridge.svg' %}');">
+  <div class="container"><span class="eyebrow fx-up">Product</span><h1 class="fx-up d1">Risk calculator</h1>
+    <p class="lead fx-up d2">Will your account size work with your risk rule? The minimum lot often decides.</p></div>
+</section>
+<section class="section">
+  <div class="container"><div class="calc-grid">
+    <div class="panel p-4 p-lg-5 reveal">
+      <div class="row g-3">
+        <div class="col-6"><label class="form-label" for="c-bal">Balance (account currency)</label><input id="c-bal" class="form-control dark" type="number" min="1" step="any" value="10"></div>
+        <div class="col-6"><label class="form-label" for="c-risk">Risk per trade (%)</label><input id="c-risk" class="form-control dark" type="number" min="0.1" step="0.1" value="1"></div>
+        <div class="col-6"><label class="form-label" for="c-stop">Stop-loss (pips)</label><input id="c-stop" class="form-control dark" type="number" min="1" step="1" value="10"></div>
+        <div class="col-6"><label class="form-label" for="c-type">Account type</label>
+          <select id="c-type" class="form-select dark"><option value="standard">Standard (USD)</option><option value="cent">Cent (USC)</option></select></div>
+        <div class="col-6"><label class="form-label" for="c-pipv">Pip value per 1.00 lot</label><input id="c-pipv" class="form-control dark" type="number" min="0.0001" step="any" value="10"></div>
+        <div class="col-6"><label class="form-label" for="c-min">Broker minimum lot</label><input id="c-min" class="form-control dark" type="number" min="0.001" step="0.001" value="0.01"></div>
+      </div>
+      <p class="text-secondary small mt-3 mb-0">Pip value is about 10 per standard lot on USD-quoted pairs and about 0.10 per 1.00 lot on a cent account. It varies by pair and broker, so check yours.</p>
+    </div>
+    <div class="panel p-4 p-lg-5 calc-out reveal d1" aria-live="polite">
+      <small class="text-secondary text-uppercase">Money you intend to risk</small><div class="big-num" id="o-amt">-</div>
+      <div class="row g-3 mt-1">
+        <div class="col-6"><small class="text-secondary">Lots your rule allows</small><div class="h4" id="o-ideal">-</div></div>
+        <div class="col-6"><small class="text-secondary">Lots you can actually trade</small><div class="h4" id="o-lots">-</div></div>
+        <div class="col-6"><small class="text-secondary">Real loss at the stop</small><div class="h4" id="o-loss">-</div></div>
+        <div class="col-6"><small class="text-secondary">Real risk of balance</small><div class="h4" id="o-pct">-</div></div>
+      </div>
+      <div class="verdict mt-3" id="o-verdict"></div>
+    </div>
+  </div></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/calculator.js' %}"></script>{% endblock %}

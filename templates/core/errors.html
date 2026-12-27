@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Error tracker | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Admin</span><h1>Error tracker</h1><p class="text-secondary mb-0">Every distinct error once, with a count. New ones also reach you on Telegram.</p></div></div>
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi"><i class="bi bi-bug"></i><small>Open errors</small><strong>{{ open_count }}</strong><em>Not yet resolved</em></div>
+    <div class="kpi"><i class="bi bi-clock-history"></i><small>Seen in 24 hours</small><strong>{{ last_day }}</strong><em>Distinct errors</em></div>
+    <div class="kpi"><i class="bi bi-stars"></i><small>New in 24 hours</small><strong>{{ new_day }}</strong><em>First time seen</em></div>
+  </div>
+  <div class="filter-pills my-3">
+    <a class="{% if show == 'open' %}on{% endif %}" href="?show=open&source={{ source }}">Open</a>
+    <a class="{% if show == 'resolved' %}on{% endif %}" href="?show=resolved&source={{ source }}">Resolved</a>
+    <a class="{% if show == 'all' %}on{% endif %}" href="?show=all&source={{ source }}">All</a>
+    <span class="sep"></span>
+    <a class="{% if not source %}on{% endif %}" href="?show={{ show }}">Any source</a>
+    {% for key, label in sources %}<a class="{% if source == key %}on{% endif %}" href="?show={{ show }}&source={{ key }}">{{ label }}</a>{% endfor %}
+  </div>
+  {% for e in items %}
+  <div class="err-card {% if e.resolved %}done{% endif %}">
+    <div class="err-head"><span class="pill">{{ e.get_source_display }}</span><b>{{ e.exception_type|default:"Message" }}</b><span class="err-count">&times;{{ e.count }}</span>
+      <span class="small text-secondary ms-auto">last {{ e.last_seen|timesince }} ago</span></div>
+    <p class="err-msg">{{ e.message }}</p>
+    <p class="small text-secondary mb-2">{% if e.path %}{{ e.method }} {{ e.path }} &middot; {% endif %}first seen {{ e.first_seen|date:"d M H:i" }}</p>
+    {% if e.traceback %}<details><summary>Traceback</summary><pre class="code mt-2">{{ e.traceback }}</pre></details>{% endif %}
+    <div class="d-flex gap-2 mt-2">
+      <form method="post" action="{% url 'core:error_toggle' e.pk %}">{% csrf_token %}<button class="btn btn-gold-outline btn-sm" type="submit">{% if e.resolved %}Reopen{% else %}Mark resolved{% endif %}</button></form>
+      <form method="post" action="{% url 'core:error_delete' e.pk %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" type="submit">Delete</button></form>
+    </div>
+  </div>
+  {% empty %}<div class="panel p-5"><div class="empty"><i class="bi bi-emoji-smile"></i><h5>Nothing here</h5><p>No errors match these filters.</p></div></div>{% endfor %}
+</div></section>
+{% endblock %}

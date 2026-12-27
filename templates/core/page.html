@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ page.title }} | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<section class="page-hero" style="--hero-img: url('{% static 'img/bridge.svg' %}');">
+  <div class="container">
+    <span class="eyebrow fx-up">{{ page.eyebrow }}</span>
+    <h1 class="fx-up d1">{{ page.title }}</h1>
+    <p class="lead fx-up d2">{{ page.intro }}</p>
+  </div>
+</section>
+{% if member %}{% include "partials/member_nav.html" %}{% endif %}
+{% if page.group == "technology" %}{% include "partials/tech_nav.html" %}{% endif %}
+
+{% for s in page.sections %}
+<section class="section {% if forloop.counter|divisibleby:2 %}section-band{% endif %}">
+  <div class="container">
+    {% if s.heading %}<div class="sec-head reveal"><span class="sec-num">{{ forloop.counter|stringformat:"02d" }}</span><h2 class="sec-title">{{ s.heading }}</h2></div>{% endif %}
+
+    {% if s.kind == "cards" %}
+      <div class="card-grid">{% for i in s.items %}
+        <div class="tool spot reveal"><i class="bi {{ i.icon }}"></i><h5>{{ i.title }}</h5><p>{{ i.text }}</p>
+          {% if i.url %}<a class="card-link" href="{% url i.url %}">Read more <i class="bi bi-arrow-right"></i></a>{% endif %}</div>{% endfor %}</div>
+
+    {% elif s.kind == "steps" %}
+      <div class="steps-grid">{% for i in s.items %}
+        <div class="step-card reveal"><span>{{ forloop.counter }}</span><h5>{{ i.title }}</h5><p>{{ i.text }}</p></div>{% endfor %}</div>
+
+    {% elif s.kind == "text" %}
+      <div class="prose reveal">
+        {% for p in s.paragraphs %}<p>{{ p }}</p>{% endfor %}
+        {% if s.bullets %}<ul class="plain-list">{% for b in s.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+
+    {% elif s.kind == "table" %}
+      <div class="table-responsive panel p-2 reveal">
+        <table class="table table-dark table-hover align-middle mb-0 brand-table">
+          <thead><tr>{% for h in s.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in s.rows %}<tr>{% for cell in row %}{% if cell == "✓" %}<td class="yes">✓</td>{% elif cell == "—" %}<td class="no">—</td>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+
+    {% elif s.kind == "code" %}
+      <div class="code-wrap reveal"><button class="code-copy" type="button" data-copy-target="code{{ forloop.counter }}"><i class="bi bi-clipboard"></i> Copy</button><pre class="code"><code id="code{{ forloop.counter }}">{{ s.code }}</code></pre></div>
+
+    {% elif s.kind == "diagram" %}
+      {% include s.template %}
+
+    {% elif s.kind == "faq" %}
+      <div class="accordion faq reveal" id="faq{{ forloop.counter }}">
+        {% for q in s.items %}
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#f{{ forloop.parentloop.counter }}-{{ forloop.counter }}">{{ q.q }}</button></h3>
+          <div id="f{{ forloop.parentloop.counter }}-{{ forloop.counter }}" class="accordion-collapse collapse" data-bs-parent="#faq{{ forloop.parentloop.counter }}"><div class="accordion-body">{{ q.a }}</div></div>
+        </div>{% endfor %}
+      </div>
+
+    {% elif s.kind == "callout" %}
+      <div class="{% if s.tone == 'warn' %}risk-banner{% else %}info-banner{% endif %} reveal">
+        <strong>{{ s.heading }}.</strong> {{ s.text }}
+      </div>
+
+    {% elif s.kind == "cta" %}
+      <div class="text-center reveal"><p class="lead mb-3">{{ s.text }}</p><a class="btn btn-gold btn-lg" href="{% url s.url %}">{{ s.label }} <i class="bi bi-arrow-right"></i></a></div>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

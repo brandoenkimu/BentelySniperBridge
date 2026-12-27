@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Profile | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Your account</span><h1>Profile</h1></div></div>
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="panel p-4 mb-4 fx-up">
+        <div class="d-flex align-items-center gap-3 mb-3"><span class="avatar avatar-lg">{{ user.username|first|upper }}</span>
+          <div><h5 class="mb-0">{% if user.first_name %}{{ user.first_name }} {{ user.last_name }}{% else %}{{ user.username }}{% endif %}</h5>
+            <span class="role-badge role-{{ user.effective_role }}">{{ user.effective_role_display }}</span></div></div>
+        <p class="small text-secondary mb-1">@{{ user.username }} &middot; member since {{ user.date_joined|date:"j M Y" }}</p>
+        {% for s in subscriptions %}<p class="small mb-1"><i class="bi bi-check2-circle gold"></i> {{ s.plan.name }} until {{ s.expires_at|date:"j M Y" }}</p>
+        {% empty %}<p class="small text-secondary mb-2">Free Starter level.</p>{% endfor %}
+        <a class="btn btn-gold-outline btn-sm mt-1" href="{% url 'billing:pricing' %}">{% if subscriptions %}Renew or upgrade{% else %}See plans{% endif %}</a>
+      </div>
+
+      <div class="panel p-4 mb-4 fx-up d1" id="telegram">
+        <h5><i class="bi bi-telegram gold me-2"></i>Telegram</h5>
+        {% if user.telegram_chat_id %}
+          <p class="small mb-2"><span class="dot dot-online"></span> Connected{% if user.telegram_username %} as @{{ user.telegram_username }}{% endif %}{% if user.telegram_linked_at %} since {{ user.telegram_linked_at|date:"j M Y" }}{% endif %}.</p>
+          {% if not user.has_paid_access %}<p class="small text-secondary">Alerts start when you have a paid plan.</p>{% endif %}
+          <form method="post" action="{% url 'core:telegram_unlink' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">Disconnect</button></form>
+        {% elif telegram_ready %}
+          <p class="small text-secondary">Get alerts on your phone. Tap the button, then press Start in Telegram. That is all.</p>
+          <form method="post" action="{% url 'core:telegram_connect' %}">{% csrf_token %}<button class="btn btn-gold w-100" type="submit"><i class="bi bi-telegram"></i> Connect Telegram</button></form>
+        {% else %}<p class="small text-secondary mb-0">Telegram is not set up on this site yet.</p>{% endif %}
+      </div>
+
+      <div class="panel p-4 mb-4 fx-up d2">
+        <h5><i class="bi bi-shield-lock gold me-2"></i>Sign-in and security</h5>
+        <p class="small text-secondary">{% if has_password %}You sign in with a password.{% else %}You sign in with Google and have no password yet.{% endif %}</p>
+        <a class="btn btn-ghost btn-sm mb-3" href="{% url 'core:password' %}">{% if has_password %}Change password{% else %}Set a password{% endif %}</a>
+        {% if GOOGLE_CLIENT_ID %}
+          {% if has_google %}<p class="small mb-0"><i class="bi bi-google gold"></i> Google is connected.</p>
+          {% else %}
+            <p class="small text-secondary mb-2">Connect Google to sign in with one tap.</p>
+            <div id="g_id_onload" data-client_id="{{ GOOGLE_CLIENT_ID }}" data-callback="bsbGoogle" data-endpoint="{% url 'accounts:google' %}" data-auto_prompt="false"></div>
+            <div class="g_id_signin" data-type="standard" data-theme="filled_black" data-size="medium" data-shape="pill" data-text="continue_with"></div>
+            <p id="googleError" class="field-error" style="position:static"></p>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <form method="post" novalidate class="panel p-4 p-lg-5 fx-up d1">{% csrf_token %}
+        <h5 class="mb-3">Personal details</h5>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>{{ form.first_name }}{{ form.first_name.errors }}</div>
+          <div class="col-md-6"><label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>{{ form.last_name }}{{ form.last_name.errors }}</div>
+          <div class="col-md-6"><label class="form-label" for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}{{ form.email.errors }}</div>
+          <div class="col-md-6"><label class="form-label" for="{{ form.phone.id_for_label }}">M-Pesa phone number</label>{{ form.phone }}{{ form.phone.errors }}<div class="form-text text-secondary">Used to send the payment prompt.</div></div>
+          <div class="col-md-6"><label class="form-label" for="{{ form.country.id_for_label }}">Country</label>{{ form.country }}</div>
+          <div class="col-md-6"><label class="form-label" for="{{ form.timezone.id_for_label }}">Time zone</label>{{ form.timezone }}</div>
+        </div>
+        <h5 class="mt-4 mb-3">Telegram alerts</h5>
+        <div class="form-check form-switch mb-2">{{ form.notify_signals }}<label class="form-check-label" for="{{ form.notify_signals.id_for_label }}">{{ form.notify_signals.label }}</label></div>
+        <div class="form-check form-switch mb-4">{{ form.notify_trades }}<label class="form-check-label" for="{{ form.notify_trades.id_for_label }}">{{ form.notify_trades.label }}</label></div>
+        <button class="btn btn-gold" type="submit">Save changes</button>
+      </form>
+
+      <div class="panel p-4 mt-4 fx-up d2"><div class="panel-head"><h5>Broker accounts</h5><a class="small" href="{% url 'core:brokers' %}">Manage</a></div>
+        {% for a in accounts %}<div class="conn"><span class="dot dot-{{ a.status }}"></span><span class="conn-main"><b>{{ a.label }}</b><small>{{ a.server }} &middot; {{ a.login }}</small></span><span class="conn-val st-{{ a.status }}">{{ a.status|title }}</span></div>
+        {% empty %}<p class="small text-secondary mb-0">None yet.</p>{% endfor %}</div>
+
+      <details class="panel p-4 mt-4 danger fx-up d3"><summary>Delete my account</summary>
+        <p class="small text-secondary mt-3">This permanently deletes your account, broker accounts, signals and payment history. Type your username to confirm.</p>
+        <form method="post" action="{% url 'core:delete_account' %}" class="d-flex gap-2 flex-wrap">{% csrf_token %}
+          <input name="confirm" class="form-control dark" style="max-width:260px" placeholder="{{ user.username }}" autocomplete="off">
+          <button class="btn btn-danger-outline" type="submit">Delete forever</button></form></details>
+    </div>
+  </div>
+</div></section>
+{% endblock %}
+{% block scripts %}{% if GOOGLE_CLIENT_ID and not has_google %}<script>window.BSB_GOOGLE_MODE="link";</script><script src="https://accounts.google.com/gsi/client" async defer></script><script src="{% static 'js/google.js' %}" defer></script>{% endif %}{% endblock %}

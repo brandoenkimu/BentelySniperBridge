@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Access level required | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<section class="section text-center" style="padding-top:150px"><div class="container">
+  <span class="eyebrow">403</span><h1 class="mb-3">This area needs a higher access level</h1>
+  <p class="text-secondary mb-4">{% if user.is_authenticated %}Your level is {{ user.effective_role_display }}.{% endif %} Levels are assigned by an administrator.</p>
+  <div class="d-flex gap-3 justify-content-center flex-wrap"><a class="btn btn-gold" href="{% url 'core:access' %}">See access levels</a><a class="btn btn-ghost" href="{% url 'core:contact' %}">Contact an administrator</a></div>
+</div></section>
+{% endblock %}

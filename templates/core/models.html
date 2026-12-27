@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Models | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Regular and above</span><h1>Models</h1>
+    <p class="text-secondary mb-0">Five models, one honest test. Your plan decides which ones score your symbols.</p></div></div>
+  <div class="model-grid">
+    {% for m in catalog %}
+    <div class="model-card spot fx-up d{{ forloop.counter }} {% if not m.unlocked %}locked-feat{% endif %}">
+      <span class="family {% if 'Quantum' in m.family %}q{% endif %}">{{ m.family }}</span>
+      <h5>{{ m.label }}</h5><p>{{ m.blurb }}</p>
+      <em>{% if m.unlocked %}<i class="bi bi-check2-circle"></i> Included in your plan{% else %}<i class="bi bi-lock"></i> {{ m.min_label }} plan{% endif %}</em>
+    </div>{% endfor %}
+  </div>
+  <div class="sec-head mt-5"><span class="sec-num">01</span><h2 class="sec-title">Walk-forward results</h2></div>
+  <div class="panel p-3 fx-up">
+    {% if runs %}<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+      <thead><tr><th>Model</th><th>Data</th><th>Signals</th><th>Hit rate</th><th>95% range</th><th>Verdict</th>{% if user.is_admin_role %}<th></th>{% endif %}</tr></thead>
+      <tbody>{% for r in runs %}<tr><td>{{ r.label }}</td><td>{{ r.symbol }} {{ r.timeframe }}{% if r.source == "synthetic" %} <span class="small text-secondary">(made-up data)</span>{% endif %}</td><td>{{ r.signals }}</td>
+        <td><b>{% if r.hit_rate is not None %}{% widthratio r.hit_rate 1 100 %}%{% else %}-{% endif %}</b></td><td>{% widthratio r.lo 1 100 %}&ndash;{% widthratio r.hi 1 100 %}%</td>
+        <td><span class="verdict-pill v-{{ r.verdict|slugify }}">{{ r.verdict }}</span></td>
+        {% if user.is_admin_role %}<td><form method="post" action="{% url 'core:model_run_publish' r.pk %}">{% csrf_token %}<button class="btn btn-gold-outline btn-sm" type="submit">{% if r.published %}Hide{% else %}Publish{% endif %}</button></form></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="empty"><i class="bi bi-clipboard-data"></i><p>No published results yet.</p></div>{% endif %}
+  </div>
+  {% if user.is_admin_role %}<div class="info-banner mt-4"><strong>Train and evaluate (administrators).</strong> Run on your own PC where scikit-learn is installed: <code>python manage.py train_models --synthetic --publish</code> or <code>python manage.py train_models --symbol EURUSD --timeframe H1 --publish</code>. Results appear here.</div>{% endif %}
+  <div class="info-banner mt-4"><strong>Why "above chance" can appear on random data.</strong> SYNTH-RANDOM is pure noise by construction, so any model that looks good there is simply lucky. With many models and many slices, some will look good by chance. That is why a green verdict is a lead to confirm out of sample, never proof.</div>
+  <div class="info-banner mt-4">A hit rate is measured to the next bar close, before costs. "No edge detected" is the expected answer for most data. On made-up data with a planted pattern the models find it; on random data they score about 50%. <a href="{% url 'core:technology_evaluation' %}">How we evaluate</a>.</div>
+</div></section>
+{% endblock %}

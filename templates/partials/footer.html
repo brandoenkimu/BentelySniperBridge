@@ -1,0 +1,59 @@
+<footer class="foot">
+  <section class="foot-cta">
+    <div class="container">
+      <span class="foot-logo"><i class="bi bi-bullseye"></i></span>
+      <h2>Let your research speak for itself.<br>We'll handle the plumbing.</h2>
+      <p>Research notes on model results, evaluation methods and platform updates. No trading tips, and no signals for sale.</p>
+      <form class="foot-form" method="post" action="{% url 'core:subscribe' %}">{% csrf_token %}
+        <input type="email" name="email" placeholder="Enter your email" required aria-label="Email address">
+        <button type="submit">Sign up <span><i class="bi bi-arrow-right"></i></span></button>
+      </form>
+    </div>
+  </section>
+
+  <div class="container foot-wrap">
+    <div class="foot-card">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <a class="foot-name" href="{% url 'core:landing' %}"><span class="brand-mark"><i class="bi bi-bullseye"></i></span><span class="foot-name-text">Bentely<span>SniperBridge</span></span></a>
+          <p class="foot-tag">The architect of disciplined, testable trading research.</p>
+          <a class="btn-arrow" href="{% url 'core:contact' %}">Get in touch <span><i class="bi bi-arrow-right"></i></span></a>
+        </div>
+        <div class="foot-cols">
+          <div class="foot-col"><h6>Product</h6>
+            <a href="{% url 'core:features' %}">Features</a><a href="{% url 'core:how_it_works' %}">How it works</a>
+            <a href="{% url 'billing:pricing' %}">Pricing</a><a href="{% url 'core:markets' %}">Markets and pairs</a>
+            <a href="{% url 'core:risk_calculator' %}">Risk calculator</a><a href="{% url 'core:access' %}">Access levels</a></div>
+          <div class="foot-col"><h6>Technology</h6>
+            <a href="{% url 'core:technology_models' %}">Models</a><a href="{% url 'core:technology_quantum' %}">Quantum models</a>
+            <a href="{% url 'core:technology_data_warehouse' %}">Data warehouse</a><a href="{% url 'core:technology_evaluation' %}">Evaluation</a>
+            <a href="{% url 'core:technology_bridge_api' %}">Bridge and API</a><a href="{% url 'core:technology_security' %}">Security</a></div>
+          <div class="foot-col"><h6>Company</h6>
+            <a href="{% url 'core:about' %}">About</a><a href="{% url 'core:faq' %}">FAQ</a><a href="{% url 'core:contact' %}">Contact</a></div>
+          <div class="foot-col"><h6>Connect</h6>
+            <a href="{% url 'core:telegram_bot' %}"><i class="bi bi-telegram"></i> Telegram</a>
+            {% if user.is_authenticated %}<a href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a><a href="{% url 'core:downloads' %}"><i class="bi bi-box-arrow-down"></i> Downloads</a>
+            {% else %}<a href="{% url 'accounts:login' %}"><i class="bi bi-box-arrow-in-right"></i> Log in</a><a href="{% url 'accounts:register' %}"><i class="bi bi-person-plus"></i> Sign up</a>{% endif %}</div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <nav><a href="{% url 'core:privacy' %}">Privacy</a><a href="{% url 'core:terms' %}">Terms</a><a href="{% url 'core:risk' %}">Risk disclosure</a></nav>
+        <span>&copy; {% now "Y" %} {{ BRAND_NAME }}. All rights reserved.</span>
+      </div>
+    </div>
+    {% if request.resolver_match.url_name != 'landing' %}<p class="foot-fine">Trading involves risk. Backtests and demo results are simulated and are not financial advice.</p>{% endif %}
+  </div>
+
+  <!-- Watermark: cable arcs, tower lines, horizontal water stripes and the outlined name -->
+  <div class="foot-water" aria-hidden="true">
+    <svg class="water-bridge" viewBox="0 0 1600 260" preserveAspectRatio="none">
+      <path d="M0 250 Q 230 20 440 40 Q 800 250 1160 40 Q 1370 20 1600 250" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M0 250 Q 230 70 440 88 Q 800 280 1160 88 Q 1370 70 1600 250" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/>
+      <g stroke="currentColor" stroke-width="1" opacity=".55">
+        <line x1="440" y1="40" x2="440" y2="260"/><line x1="1160" y1="40" x2="1160" y2="260"/>
+      </g>
+    </svg>
+    <div class="water-word">BENTELY</div>
+    <div class="water-stripes"></div>
+  </div>
+</footer>

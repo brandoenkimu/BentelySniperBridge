@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Signals | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4 fx-up">
+      <div><span class="eyebrow">Members</span><h1 class="h2 mb-0">Signals</h1></div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if symbols %}
+        <form method="get" class="d-flex gap-2"><select name="symbol" class="form-select dark form-select-sm" aria-label="Filter by symbol" onchange="this.form.submit()">
+          <option value="">All symbols</option>{% for s in symbols %}<option value="{{ s }}" {% if s == symbol %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></form>
+        {% endif %}
+        {% if user.is_vvip_or_above %}<a class="btn btn-gold-outline btn-sm" href="{% url 'core:signals_csv' %}"><i class="bi bi-download me-1"></i>CSV</a>{% endif %}
+      </div>
+    </div>
+    <div class="panel p-4 fx-up d1">
+      {% if signals %}
+      <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+        <thead><tr><th>Time (UTC)</th><th>Symbol</th><th>TF</th><th>Direction</th><th>P(up)</th><th>Price</th></tr></thead>
+        <tbody>{% for s in signals %}<tr><td>{{ s.created_at|date:"Y-m-d H:i" }}</td><td>{{ s.symbol }}</td><td>{{ s.timeframe }}</td>
+          <td><span class="pill pill-{{ s.direction }}">{{ s.get_direction_display }}</span></td><td>{{ s.probability_up|floatformat:3 }}</td><td>{{ s.price|floatformat:5 }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="text-secondary mb-0">No signals yet. They appear here once the bridge has run on a demo account.</p>{% endif %}
+    </div>
+    {% if limited %}<div class="info-banner mt-4">You see the latest {{ limit }} signals. Regular and above see the full history with symbol filters. <a href="{% url 'core:access' %}">Compare levels</a>.</div>{% endif %}
+    <p class="text-secondary small mt-3">Model output, not advice. Most retail traders lose money.</p>
+  </div>
+</section>
+{% endblock %}

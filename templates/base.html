@@ -1,0 +1,243 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#060a14">
+  <title>{% block title %}{{ BRAND_NAME }}{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f2c230'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%231a1200' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%231a1200'/%3E%3C/svg%3E">
+  <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'css/style.css' %}" rel="stylesheet">
+</head>
+<body class="bs-body">
+{% with page=request.resolver_match.url_name %}
+
+<!-- Small screens: left icon rail -->
+<aside class="rail" aria-label="Quick navigation">
+  <button class="rail-burger" type="button" data-bs-toggle="offcanvas" data-bs-target="#moreMenu" aria-label="Open menu"><i class="bi bi-list"></i></button>
+  <a class="rail-item {% if page == 'landing' %}active{% endif %}" data-spy="top" href="{% url 'core:landing' %}"><i class="bi bi-house-door"></i><span>Home</span></a>
+  {% if user.is_authenticated %}
+    <a class="rail-item {% if page == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+    <a class="rail-item {% if page == 'brokers' or page == 'broker_detail' %}active{% endif %}" href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i><span>Brokers</span></a>
+    <a class="rail-item {% if page == 'signals' %}active{% endif %}" href="{% url 'core:signals' %}"><i class="bi bi-activity"></i><span>Signals</span></a>
+  {% else %}
+    <a class="rail-item {% if page == 'features' %}active{% endif %}" href="{% url 'core:features' %}"><i class="bi bi-cpu"></i><span>Features</span></a>
+    <a class="rail-item {% if page == 'technology' %}active{% endif %}" href="{% url 'core:technology' %}"><i class="bi bi-robot"></i><span>Tech</span></a>
+    <a class="rail-item {% if page == 'access' %}active{% endif %}" href="{% url 'core:access' %}"><i class="bi bi-people"></i><span>Access</span></a>
+  {% endif %}
+  <button class="rail-item" type="button" data-bs-toggle="offcanvas" data-bs-target="#moreMenu"><i class="bi bi-three-dots"></i><span>More</span></button>
+</aside>
+
+<!-- Top bar -->
+<header class="topbar" id="siteNav">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'core:landing' %}">
+      <span class="brand-mark"><i class="bi bi-bullseye"></i></span>
+      <span class="brand-text">Bentely<span>SniperBridge</span></span>
+    </a>
+
+    <ul class="nav-links">
+      <li><a class="nav-l {% if page == 'landing' %}active{% endif %}" data-spy="top" href="{% url 'core:landing' %}">Home</a></li>
+
+      <li class="dropdown">
+        <a class="nav-l dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Product</a>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{% url 'core:features' %}"><i class="bi bi-cpu"></i><span><b>Features</b><small>Everything the platform does</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:how_it_works' %}"><i class="bi bi-diagram-3"></i><span><b>How it works</b><small>From account to scored signal</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:markets' %}"><i class="bi bi-currency-exchange"></i><span><b>Markets and pairs</b><small>Timeframes and small accounts</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'billing:pricing' %}"><i class="bi bi-credit-card"></i><span><b>Pricing</b><small>Plans paid with M-Pesa</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:telegram_bot' %}"><i class="bi bi-telegram"></i><span><b>Telegram bot</b><small>Alerts and commands</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:risk_calculator' %}"><i class="bi bi-calculator"></i><span><b>Risk calculator</b><small>Will your account size work?</small></span></a></li>
+        </ul>
+      </li>
+
+      <li class="dropdown">
+        <a class="nav-l dropdown-toggle {% if 'technology' in page %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Technology</a>
+        <ul class="dropdown-menu dropdown-menu-wide">
+          <li><a class="dropdown-item" href="{% url 'core:technology' %}"><i class="bi bi-grid-1x2"></i><span><b>Overview</b><small>Layers and architecture</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_models' %}"><i class="bi bi-cpu"></i><span><b>Models</b><small>Stack and training protocol</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_data_warehouse' %}"><i class="bi bi-database"></i><span><b>Data warehouse</b><small>Schema and signal mining</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_evaluation' %}"><i class="bi bi-clipboard-data"></i><span><b>Evaluation</b><small>Gates before live money</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_quantum' %}"><i class="bi bi-radar"></i><span><b>Quantum models</b><small>Simulated circuits, tested</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_ai_assistant' %}"><i class="bi bi-chat-dots"></i><span><b>AI assistant</b><small>Planned, with guardrails</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_bridge_api' %}"><i class="bi bi-plug"></i><span><b>Bridge and API</b><small>Connect your account</small></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:technology_security' %}"><i class="bi bi-shield-lock"></i><span><b>Security</b><small>How data is protected</small></span></a></li>
+        </ul>
+      </li>
+
+      {% if user.is_authenticated %}
+      <li class="dropdown">
+        <a class="nav-l dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Members</a>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i><span><b>Dashboard</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i><span><b>Broker accounts</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:signals' %}"><i class="bi bi-activity"></i><span><b>Signals</b></span></a></li>
+          {% if user.is_regular_or_above %}
+          <li><a class="dropdown-item" href="{% url 'core:warehouse' %}"><i class="bi bi-database"></i><span><b>Data warehouse</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:models' %}"><i class="bi bi-cpu"></i><span><b>Models</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:downloads' %}"><i class="bi bi-box-arrow-down"></i><span><b>Downloads</b></span></a></li>
+          {% endif %}
+          <li><a class="dropdown-item" href="{% url 'billing:home' %}"><i class="bi bi-credit-card"></i><span><b>Plan and billing</b></span></a></li>
+          {% if user.is_vip_or_above %}<li><a class="dropdown-item" href="{% url 'core:mining' %}"><i class="bi bi-bezier2"></i><span><b>Signal mining</b></span></a></li>{% endif %}
+          {% if user.is_vvip_or_above %}<li><a class="dropdown-item" href="{% url 'core:research_lab' %}"><i class="bi bi-lightbulb"></i><span><b>Research lab</b></span></a></li>{% endif %}
+          {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:errors' %}"><i class="bi bi-bug"></i><span><b>Error tracker</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:manage_users' %}"><i class="bi bi-people"></i><span><b>Manage users</b></span></a></li>{% endif %}
+        </ul>
+      </li>
+      {% else %}
+      <li><a class="nav-l {% if page == 'access' %}active{% endif %}" href="{% url 'core:access' %}">Access</a></li>
+      {% endif %}
+
+      <li class="dropdown">
+        <a class="nav-l dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Company</a>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{% url 'core:about' %}"><i class="bi bi-info-circle"></i><span><b>About</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:faq' %}"><i class="bi bi-question-circle"></i><span><b>FAQ</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:contact' %}"><i class="bi bi-envelope"></i><span><b>Contact</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:risk' %}"><i class="bi bi-exclamation-triangle"></i><span><b>Risk disclosure</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:terms' %}"><i class="bi bi-file-earmark-text"></i><span><b>Terms</b></span></a></li>
+          <li><a class="dropdown-item" href="{% url 'core:privacy' %}"><i class="bi bi-shield-lock"></i><span><b>Privacy</b></span></a></li>
+        </ul>
+      </li>
+    </ul>
+
+    <div class="nav-right">
+      {% if user.is_authenticated %}
+        <div class="dropdown d-none d-lg-block">
+          <a class="account-pill dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar">{{ user.username|first|upper }}</span>{{ user.username }}
+            <span class="role-badge role-{{ user.effective_role }}">{{ user.effective_role_display }}</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{% url 'core:profile' %}"><i class="bi bi-person-gear"></i><span><b>Profile</b></span></a></li>
+            {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i><span><b>Django admin</b></span></a></li>{% endif %}
+            <li>
+              <form method="post" action="{% url 'accounts:logout' %}" class="px-2 pt-2">{% csrf_token %}
+                <button class="btn btn-ghost btn-sm w-100" type="submit">Log out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+        <button class="icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#moreMenu" aria-label="Account"><span class="avatar">{{ user.username|first|upper }}</span></button>
+      {% else %}
+        <a class="btn btn-ghost btn-sm d-none d-lg-inline-flex" href="{% url 'accounts:login' %}">Log in</a>
+        <a class="btn btn-gold btn-sm d-none d-lg-inline-flex" href="{% url 'accounts:register' %}">Get started <i class="bi bi-arrow-right"></i></a>
+        <a class="icon-btn d-lg-none" href="{% url 'accounts:login' %}" aria-label="Log in"><i class="bi bi-person"></i></a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<!-- Small screens: More drawer with every page -->
+<div class="offcanvas offcanvas-end more-menu" tabindex="-1" id="moreMenu" aria-labelledby="moreLabel">
+  <div class="offcanvas-header">
+    <span class="brand-text" id="moreLabel">Bentely<span>SniperBridge</span></span>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">
+    {% if user.is_authenticated %}
+    <p class="more-h">Members</p>
+    <nav class="more-list">
+      <a href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i>Dashboard</a>
+      <a href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i>Broker accounts</a>
+      <a href="{% url 'core:signals' %}"><i class="bi bi-activity"></i>Signals</a>
+      <a href="{% url 'core:profile' %}"><i class="bi bi-person-gear"></i>Profile</a>
+      {% if user.is_regular_or_above %}
+      <a href="{% url 'core:warehouse' %}"><i class="bi bi-database"></i>Data warehouse</a>
+      <a href="{% url 'core:explorer' %}"><i class="bi bi-table"></i>Data explorer</a>
+      <a href="{% url 'core:models' %}"><i class="bi bi-cpu"></i>Models</a>
+      <a href="{% url 'core:downloads' %}"><i class="bi bi-box-arrow-down"></i>Downloads</a>
+      <a href="{% url 'core:setup_guide' %}"><i class="bi bi-wrench-adjustable"></i>Setup guide</a>
+      {% endif %}
+      <a href="{% url 'billing:home' %}"><i class="bi bi-credit-card"></i>Plan and billing</a>
+      {% if user.is_vip_or_above %}
+      <a href="{% url 'core:mining' %}"><i class="bi bi-bezier2"></i>Signal mining</a>
+      <a href="{% url 'core:performance' %}"><i class="bi bi-bar-chart-line"></i>Performance</a>
+      <a href="{% url 'core:trade_log' %}"><i class="bi bi-journal-text"></i>Trade log</a>
+      <a href="{% url 'core:watchlist' %}"><i class="bi bi-eye"></i>Watchlist</a>
+      {% endif %}
+      {% if user.is_vvip_or_above %}<a href="{% url 'core:research_lab' %}"><i class="bi bi-lightbulb"></i>Research lab</a>{% endif %}
+      {% if user.is_admin_role %}
+      <a href="{% url 'core:admin_overview' %}"><i class="bi bi-shield-lock"></i>Admin overview</a>
+      <a href="{% url 'core:errors' %}"><i class="bi bi-bug"></i>Error tracker</a>
+      <a href="{% url 'core:manage_users' %}"><i class="bi bi-people"></i>Manage users</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+    <p class="more-h">Product</p>
+    <nav class="more-list">
+      <a href="{% url 'core:features' %}"><i class="bi bi-cpu"></i>Features</a>
+      <a href="{% url 'core:how_it_works' %}"><i class="bi bi-diagram-3"></i>How it works</a>
+      <a href="{% url 'core:markets' %}"><i class="bi bi-currency-exchange"></i>Markets and pairs</a>
+      <a href="{% url 'billing:pricing' %}"><i class="bi bi-credit-card"></i>Pricing</a>
+      <a href="{% url 'core:telegram_bot' %}"><i class="bi bi-telegram"></i>Telegram bot</a>
+      <a href="{% url 'core:risk_calculator' %}"><i class="bi bi-calculator"></i>Risk calculator</a>
+      <a href="{% url 'core:access' %}"><i class="bi bi-people"></i>Access levels</a>
+    </nav>
+    <p class="more-h">Technology</p>
+    <nav class="more-list">
+      <a href="{% url 'core:technology' %}"><i class="bi bi-grid-1x2"></i>Overview</a>
+      <a href="{% url 'core:technology_models' %}"><i class="bi bi-cpu"></i>Models</a>
+      <a href="{% url 'core:technology_data_warehouse' %}"><i class="bi bi-database"></i>Data warehouse</a>
+      <a href="{% url 'core:technology_evaluation' %}"><i class="bi bi-clipboard-data"></i>Evaluation</a>
+      <a href="{% url 'core:technology_quantum' %}"><i class="bi bi-radar"></i>Quantum models</a>
+      <a href="{% url 'core:technology_ai_assistant' %}"><i class="bi bi-chat-dots"></i>AI assistant</a>
+      <a href="{% url 'core:technology_bridge_api' %}"><i class="bi bi-plug"></i>Bridge and API</a>
+      <a href="{% url 'core:technology_security' %}"><i class="bi bi-shield-lock"></i>Security</a>
+    </nav>
+    <p class="more-h">Company</p>
+    <nav class="more-list">
+      <a href="{% url 'core:about' %}"><i class="bi bi-info-circle"></i>About</a>
+      <a href="{% url 'core:faq' %}"><i class="bi bi-question-circle"></i>FAQ</a>
+      <a href="{% url 'core:contact' %}"><i class="bi bi-envelope"></i>Contact</a>
+      <a href="{% url 'core:risk' %}"><i class="bi bi-exclamation-triangle"></i>Risk disclosure</a>
+      <a href="{% url 'core:terms' %}"><i class="bi bi-file-earmark-text"></i>Terms</a>
+      <a href="{% url 'core:privacy' %}"><i class="bi bi-shield-lock"></i>Privacy</a>
+    </nav>
+    <div class="mt-4 d-grid gap-2">
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-ghost w-100" type="submit">Log out</button></form>
+      {% else %}
+        <a class="btn btn-gold" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>
+        <a class="btn btn-ghost" href="{% url 'accounts:login' %}">Log in</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Small screens: floating bottom tab bar -->
+<nav class="bottom-nav" aria-label="Primary">
+  <a class="{% if page == 'landing' %}active{% endif %}" href="{% url 'core:landing' %}"><i class="bi bi-house-door"></i><span>Home</span></a>
+  {% if user.is_authenticated %}
+    <a class="{% if page == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+    <a class="{% if page == 'brokers' or page == 'broker_detail' %}active{% endif %}" href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i><span>Brokers</span></a>
+  {% else %}
+    <a class="{% if page == 'risk_calculator' %}active{% endif %}" href="{% url 'core:risk_calculator' %}"><i class="bi bi-calculator"></i><span>Calculator</span></a>
+    <a class="{% if page == 'telegram_bot' %}active{% endif %}" href="{% url 'core:telegram_bot' %}"><i class="bi bi-telegram"></i><span>Alerts</span></a>
+  {% endif %}
+  <a class="{% if page == 'login' or page == 'register' or page == 'profile' %}active{% endif %}" href="{% if user.is_authenticated %}{% url 'core:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}"><i class="bi bi-person"></i><span>{% if user.is_authenticated %}Profile{% else %}Log in{% endif %}</span></a>
+  <button type="button" data-bs-toggle="offcanvas" data-bs-target="#moreMenu"><i class="bi bi-three-dots"></i><span>More</span></button>
+</nav>
+{% endwith %}
+
+<main class="page-main">
+  {% if messages %}
+    <div class="container flash">
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+{% include "partials/footer.html" %}
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/main.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

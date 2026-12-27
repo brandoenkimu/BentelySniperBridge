@@ -1,0 +1,27 @@
+{% with p=request.resolver_match.url_name %}
+<div class="member-nav"><div class="container"><nav aria-label="Members area">
+  <a class="{% if p == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}"><i class="bi bi-speedometer2"></i>Dashboard</a>
+  <a class="{% if p == 'brokers' or p == 'broker_detail' %}active{% endif %}" href="{% url 'core:brokers' %}"><i class="bi bi-plug"></i>Brokers</a>
+  <a class="{% if p == 'signals' %}active{% endif %}" href="{% url 'core:signals' %}"><i class="bi bi-activity"></i>Signals</a>
+  {% if user.is_regular_or_above %}
+  <a class="{% if p == 'models' %}active{% endif %}" href="{% url 'core:models' %}"><i class="bi bi-cpu"></i>Models</a>
+  <a class="{% if p == 'warehouse' %}active{% endif %}" href="{% url 'core:warehouse' %}"><i class="bi bi-database"></i>Warehouse</a>
+  <a class="{% if p == 'explorer' %}active{% endif %}" href="{% url 'core:explorer' %}"><i class="bi bi-table"></i>Explorer</a>
+  {% endif %}
+  {% if user.is_vip_or_above %}
+  <a class="{% if p == 'mining' %}active{% endif %}" href="{% url 'core:mining' %}"><i class="bi bi-bezier2"></i>Mining</a>
+  <a class="{% if p == 'performance' %}active{% endif %}" href="{% url 'core:performance' %}"><i class="bi bi-bar-chart-line"></i>Performance</a>
+  <a class="{% if p == 'trade_log' %}active{% endif %}" href="{% url 'core:trade_log' %}"><i class="bi bi-journal-text"></i>Trades</a>
+  <a class="{% if p == 'watchlist' %}active{% endif %}" href="{% url 'core:watchlist' %}"><i class="bi bi-eye"></i>Watchlist</a>
+  {% endif %}
+  {% if user.is_vvip_or_above %}<a class="{% if p == 'research_lab' %}active{% endif %}" href="{% url 'core:research_lab' %}"><i class="bi bi-lightbulb"></i>Lab</a>{% endif %}
+  {% if user.is_regular_or_above %}<a class="{% if p == 'downloads' %}active{% endif %}" href="{% url 'core:downloads' %}"><i class="bi bi-box-arrow-down"></i>Downloads</a>{% endif %}
+  <a class="{% if p == 'home' %}active{% endif %}" href="{% url 'billing:home' %}"><i class="bi bi-credit-card"></i>Billing</a>
+  <a class="{% if p == 'profile' %}active{% endif %}" href="{% url 'core:profile' %}"><i class="bi bi-person-gear"></i>Profile</a>
+  {% if user.is_admin_role %}
+  <a class="{% if p == 'admin_overview' %}active{% endif %}" href="{% url 'core:admin_overview' %}"><i class="bi bi-shield-lock"></i>Admin</a>
+  <a class="{% if p == 'errors' %}active{% endif %}" href="{% url 'core:errors' %}"><i class="bi bi-bug"></i>Errors</a>
+  <a class="{% if p == 'manage_users' %}active{% endif %}" href="{% url 'core:manage_users' %}"><i class="bi bi-people"></i>Users</a>
+  {% endif %}
+</nav></div></div>
+{% endwith %}

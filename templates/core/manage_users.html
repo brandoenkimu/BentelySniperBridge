@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Manage users | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="mb-4 fx-up"><span class="eyebrow">Admin</span><h1 class="h2 mb-1">Manage users</h1><p class="text-secondary mb-0">Change a member's access level. You cannot change your own.</p></div>
+  <div class="panel p-4 fx-up d1"><div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0 brand-table">
+    <thead><tr><th>User</th><th>Email</th><th>Joined</th><th>Level</th></tr></thead><tbody>
+    {% for u in users %}<tr>
+      <td>{{ u.username }} <span class="role-badge role-{{ u.role }}">{{ u.get_role_display }}</span></td>
+      <td>{{ u.email|default:"-" }}</td><td>{{ u.date_joined|date:"Y-m-d" }}</td>
+      <td><form method="post" action="{% url 'core:set_role' u.id %}" class="d-flex gap-2">{% csrf_token %}
+        <select name="role" class="form-select dark form-select-sm" aria-label="Role for {{ u.username }}">{% for value, label in roles %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="btn btn-gold-outline btn-sm" type="submit" {% if u.id == request.user.id %}disabled{% endif %}>Save</button></form></td>
+    </tr>{% endfor %}</tbody></table></div></div>
+</div></section>
+{% endblock %}

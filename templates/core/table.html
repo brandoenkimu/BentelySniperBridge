@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | {{ BRAND_NAME }}{% endblock %}
+
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard">
+  <div class="container">
+    <div class="mb-4 fx-up">
+      <span class="eyebrow">{{ BRAND_NAME }}</span>
+      <h1 class="h2 mb-1">{{ title }}</h1>
+      <p class="text-secondary mb-0">{{ intro }}</p>
+    </div>
+
+    <div class="panel p-4 fx-up d1">
+      {% if rows %}
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0 brand-table">
+          <thead>
+            <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-secondary mb-0">Nothing to show yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

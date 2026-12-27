@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Data warehouse | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+{% include "partials/member_nav.html" %}
+<section class="section dashboard"><div class="container">
+  <div class="dash-head fx-up"><div><span class="eyebrow">Regular and above</span><h1>Data warehouse</h1>
+    <p class="text-secondary mb-0">Everything your agents and the platform have recorded, in one schema.</p></div>
+    <div class="dash-actions"><a class="btn btn-gold" href="{% url 'core:explorer' %}"><i class="bi bi-table"></i> Open explorer</a>
+      {% if user.is_vip_or_above %}<a class="btn btn-ghost" href="{% url 'core:mining' %}"><i class="bi bi-bezier2"></i> Signal mining</a>{% endif %}</div></div>
+  <div class="wh-grid">
+    {% for s in stats %}
+    <div class="panel p-4 spot fx-up d{{ forloop.counter }}"><small class="text-secondary text-uppercase">{{ s.name }}</small><div class="big-num">{{ s.rows }}</div>
+      <p class="small text-secondary mb-1">{{ s.note }}</p><p class="small mb-0">{% if s.latest %}Latest {{ s.latest|timesince }} ago{% else %}No rows yet{% endif %}</p></div>
+    {% endfor %}
+  </div>
+  <div class="mt-4">{% include "diagrams/schema.html" %}</div>
+  <div class="row g-4 mt-1">
+    <div class="col-lg-6"><div class="panel p-4 h-100"><h5>How data gets in</h5><p class="small text-secondary mb-0">Each connected agent posts closed bars, a signal, its trades and an account snapshot. When the next bar closes, the warehouse scores the signal against the realised move.</p></div></div>
+    <div class="col-lg-6"><div class="panel p-4 h-100"><h5>Retention</h5><p class="small text-secondary mb-0">Snapshots and bars can be pruned with <code>python manage.py prune_warehouse --days 90</code>. Deleting a broker account removes its data. <a href="{% url 'core:technology_data_warehouse' %}">Read how mining works</a>.</p></div></div>
+  </div>
+</div></section>
+{% endblock %}
