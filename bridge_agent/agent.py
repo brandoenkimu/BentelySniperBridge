@@ -119,6 +119,7 @@ class Agent:
         self.api, self.mt5, self.execute, self.log = api, mt5, execute, log
         self.day, self.day_start_equity = None, None
         self.signalled = {}  # last bar a signal was sent for
+        self.reason = ""
         self.seeded = set()  # symbol/timeframe pairs whose history has been uploaded
 
     def run_once(self):
@@ -165,7 +166,7 @@ class Agent:
         last = bars[-1]
         if self.signalled.get(key) != last["time"]:  # once per bar, so alerts are not repeated
             self.api.post("signals", {
-                "symbol": symbol, "timeframe": timeframe, "direction": prediction.direction, "model": used,
+                "symbol": symbol, "timeframe": timeframe, "direction": prediction.direction, "model": used, "reason": self.reason,
                 "probability_up": prediction.probability_up, "price": last["close"], "bar_time": last["time"],
             })
             self.signalled[key] = last["time"]
@@ -178,12 +179,15 @@ class Agent:
     def _predict(self, frame, threshold, model):
         """One model, or with ENSEMBLE=1 a vote of every model the plan allows."""
         if os.environ.get("ENSEMBLE") != "1":
-            return predict_next(frame, threshold=threshold, model=model), model
+            result = predict_next(frame, threshold=threshold, model=model)
+            self.reason = f"{model} p_up {result.probability_up:.2f}, needs {threshold:.2f}"
+            return result, model
         threshold = float(os.environ.get("SCALP_THRESHOLD", "0.55"))
-        votes = []
+        votes, names = [], []
         for name in self.allowed:
             try:
                 votes.append(predict_next(frame, threshold=threshold, model=name).probability_up)
+                names.append(name)
             except Exception as exc:  # one failing model must not silence the rest
                 self.log(f"{name}: {exc}")
         if not votes:
@@ -195,6 +199,8 @@ class Agent:
             direction = "buy"
         elif agree and p_up <= 1 - threshold:
             direction = "sell"
+        detail = ", ".join(f"{n} {v:.2f}" for n, v in zip(names, votes))
+        self.reason = f"{detail}; average p_up {p_up:.2f}, needs {threshold:.2f}"
         return Prediction(direction=direction, probability_up=p_up), f"ensemble of {len(votes)}"
 
     def _maybe_trade(self, symbol, side, frame, risk, account):

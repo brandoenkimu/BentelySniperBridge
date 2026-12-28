@@ -116,6 +116,7 @@ class Signal(models.Model):
     probability_up = models.FloatField()
     price = models.FloatField()
     model = models.CharField(max_length=40, blank=True, default="")
+    reason = models.CharField(max_length=300, blank=True, default="")
     bar_time = models.DateTimeField(null=True, blank=True)  # open time of the last closed bar used
     created_at = models.DateTimeField(auto_now_add=True)
     # Filled in by the warehouse once the next bar has closed.
@@ -142,6 +143,7 @@ class Trade(models.Model):
     ticket = models.BigIntegerField()
     mode = models.CharField(max_length=10, default="demo")
     signal = models.ForeignKey(Signal, null=True, blank=True, on_delete=models.SET_NULL)
+    reason = models.CharField(max_length=400, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
