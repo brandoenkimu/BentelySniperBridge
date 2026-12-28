@@ -78,6 +78,9 @@ class Mt5Adapter:
     def positions_total(self):
         return len(self.mt5.positions_get() or [])
 
+    def has_position(self, symbol):
+        return bool(self.mt5.positions_get(symbol=symbol))
+
     def spec(self, symbol):
         info = self.mt5.symbol_info(symbol)
         return {"min": info.volume_min, "max": info.volume_max, "step": info.volume_step}
@@ -95,7 +98,8 @@ class Mt5Adapter:
         request = {
             "action": self.mt5.TRADE_ACTION_DEAL, "symbol": symbol, "volume": volume,
             "type": self.mt5.ORDER_TYPE_BUY if buy else self.mt5.ORDER_TYPE_SELL,
-            "price": tick.ask if buy else tick.bid, "sl": stop, "deviation": 20, "magic": 20260101,
+            "price": tick.ask if buy else tick.bid, "sl": stop,
+            "tp": (tick.ask if buy else tick.bid) * 3 - stop * 2,  # take profit at twice the risk "deviation": 20, "magic": 20260101,
             "comment": "bentely_agent", "type_time": self.mt5.ORDER_TIME_GTC, "type_filling": self.mt5.ORDER_FILLING_IOC,
         }
         check = self.mt5.order_check(request)
@@ -119,8 +123,9 @@ class Agent:
     def run_once(self):
         config = self.api.get("config")
         account = self.mt5.account()
-        if not account["demo"]:
-            raise RuntimeError("Refusing to run: this is not a demo account.")
+        if not account["demo"] and os.environ.get("ALLOW_LIVE") != "1":
+            raise RuntimeError("Refusing to run: this is not a demo account. Set ALLOW_LIVE=1 to accept the risk.")
+        self.mode = "demo" if account["demo"] else "live"
         self.api.post("heartbeat", {})
         self.api.post("snapshot", {
             "balance": account["balance"], "equity": account["equity"], "margin_free": account.get("margin_free"),
@@ -172,6 +177,9 @@ class Agent:
             return None
         if self.mt5.positions_total() >= risk["max_open_positions"]:
             return None
+        has_position = getattr(self.mt5, "has_position", None)
+        if has_position and has_position(symbol):
+            return None  # one open position per symbol
         price = float(frame["close"].iloc[-1])
         sigma = float(frame["close"].pct_change().tail(20).std())
         distance = price * sigma * 2
@@ -183,7 +191,7 @@ class Agent:
             return None  # the smallest allowed lot would break the risk rule
         placed = self.mt5.place(symbol, side, volume, stop)
         self.api.post("trades", {"symbol": symbol, "side": side, "volume": volume, "entry_price": placed["price"],
-                                 "stop_loss": stop, "ticket": placed["ticket"], "mode": "demo"})
+                                 "stop_loss": stop, "ticket": placed["ticket"], "mode": self.mode})
         return placed
 
 

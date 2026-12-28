@@ -131,6 +131,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
+# Live (real money) records are refused unless the owner opts in.
+ALLOW_LIVE_TRADING = os.environ.get("ALLOW_LIVE_TRADING") == "1"
+NEWS_FEEDS = [u.strip() for u in os.environ.get("NEWS_FEEDS", "https://www.federalreserve.gov/feeds/press_all.xml,"
+              "https://www.federalreserve.gov/feeds/speeches.xml,https://www.ecb.europa.eu/rss/press.html").split(",") if u.strip()]
+
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True

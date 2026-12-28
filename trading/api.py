@@ -1,7 +1,7 @@
 """JSON API used by the bridge agent that runs on a user's own machine.
 
 Every call carries `Authorization: Bearer <connection token>`. Tokens are stored
-hashed. Only demo data is accepted in this build.
+hashed. Live trades are accepted only when ALLOW_LIVE_TRADING=1.
 """
 import json
 import math
@@ -10,13 +10,13 @@ from datetime import datetime, timezone as dt_timezone
 from functools import wraps
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from . import warehouse
+from . import headlines, warehouse
 from .entitlements import allowed_models, resolve_model
 from .models import BrokerAccount, EquitySnapshot, PriceBar, Signal, Trade, WatchedSymbol
 from core.errors import record_error
@@ -111,7 +111,7 @@ def token_api(methods):
 def config(request, account, body):
     return JsonResponse({
         "account": account.label,
-        "demo_only": True,
+        "demo_only": not settings.ALLOW_LIVE_TRADING,
         "symbols": [
             {"symbol": w.symbol, "timeframe": w.timeframe, "model": resolve_model(account.user, w.model)}
             for w in WatchedSymbol.objects.filter(enabled=True)
@@ -194,17 +194,18 @@ def signals(request, account, body):
 
 @token_api(["POST"])
 def trades(request, account, body):
-    if str(body.get("mode", "demo")) != "demo":
-        raise ApiError("only demo trades are accepted in this build")
+    mode = str(body.get("mode", "demo"))
+    if mode != "demo" and not (mode == "live" and settings.ALLOW_LIVE_TRADING):
+        raise ApiError("only demo trades are accepted")
     side = str(body.get("side", "")).lower()
     if side not in {"buy", "sell"}:
         raise ApiError("'side' must be buy or sell")
     trade = Trade.objects.create(
         account=account, symbol=_symbol(body), side=side,
         volume=_number(body, "volume", low=0), entry_price=_number(body, "entry_price", low=0),
-        stop_loss=_number(body, "stop_loss", low=0), ticket=int(_number(body, "ticket", low=0)), mode="demo",
+        stop_loss=_number(body, "stop_loss", low=0), ticket=int(_number(body, "ticket", low=0)), mode=mode,
     )
-    _alert(account.user, f"Demo order {trade.side.upper()} {trade.volume} {trade.symbol}, stop {trade.stop_loss:.5f}, ticket {trade.ticket}.", "trade")
+    _alert(account.user, f"{mode.title()} order {trade.side.upper()} {trade.volume} {trade.symbol}, stop {trade.stop_loss:.5f}, ticket {trade.ticket}.", "trade")
     return JsonResponse({"ok": True, "id": trade.pk}, status=201)
 
 
@@ -223,3 +224,23 @@ def errors(request, account, body):
         raise ApiError("'message' is required")
     record_error("agent", f"{account.label}: {message} ({str(body.get('where', ''))[:60]})")
     return JsonResponse({"ok": True}, status=201)
+
+
+@token_api(["GET"])
+def ea_feed(request, account, body):
+    """Plain key=value lines for the MT5 Expert Advisor. A 402 here means no active plan."""
+    symbol = str(request.GET.get("symbol", ""))
+    if not SYMBOL_RE.match(symbol):
+        raise ApiError("invalid 'symbol'")
+    signal = warehouse.signals_for(account.user).filter(symbol=symbol).order_by("-created_at").first()
+    watched = WatchedSymbol.objects.filter(symbol=symbol, enabled=True).first()
+    headline, risk = headlines.summary()
+    lines = {
+        "signal": signal.direction if signal else "none",
+        "p_up": f"{signal.probability_up:.2f}" if signal else "0",
+        "age": int((timezone.now() - signal.created_at).total_seconds() // 60) if signal else 9999,
+        "model": resolve_model(account.user, watched.model) if watched else "n/a",
+        "risk": int(risk),
+        "headline": " ".join(headline.split())[:120],
+    }
+    return HttpResponse("".join(f"{k}={v}\n" for k, v in lines.items()), content_type="text/plain; charset=utf-8")

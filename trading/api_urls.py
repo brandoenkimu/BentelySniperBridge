@@ -11,5 +11,6 @@ urlpatterns = [
     path("bars", api.bars, name="bars"),
     path("signals", api.signals, name="signals"),
     path("trades", api.trades, name="trades"),
+    path("ea/feed", api.ea_feed, name="ea_feed"),
     path("errors", api.errors, name="errors"),
 ]
