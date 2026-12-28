@@ -51,6 +51,7 @@ input bool   InpHeadlineBlock = true;    // Pause entries on a risky central ban
 input int    InpPanelY        = 75;      // Panel distance from top (below one-click buttons)
 
 #define P "BSB_"
+string entryReason = "";
 string siteSignal = "none", siteModel = "n/a", headline = "none", pUp = "0", siteState = "not connected";
 int siteAge = 9999; bool siteRisk = false;
 datetime siteOk = 0, siteTried = 0, statsTried = 0;
@@ -135,8 +136,8 @@ void OnTradeTransaction(const MqlTradeTransaction &t, const MqlTradeRequest &req
       HistoryDealGetInteger(t.deal, DEAL_ENTRY) != DEAL_ENTRY_IN) return;
    string r, side = HistoryDealGetInteger(t.deal, DEAL_TYPE) == DEAL_TYPE_BUY ? "buy" : "sell";
    double sl = PositionSelectByTicket(t.position) ? PositionGetDouble(POSITION_SL) : 0;
-   int code = Http("POST", "trades", StringFormat("{\"symbol\":\"%s\",\"side\":\"%s\",\"volume\":%.2f,\"entry_price\":%f,\"stop_loss\":%f,\"ticket\":%I64u,\"mode\":\"%s\"}",
-        _Symbol, side, HistoryDealGetDouble(t.deal, DEAL_VOLUME), HistoryDealGetDouble(t.deal, DEAL_PRICE), sl, t.order, IsDemo() ? "demo" : "live"), r);
+   int code = Http("POST", "trades", StringFormat("{\"symbol\":\"%s\",\"side\":\"%s\",\"volume\":%.2f,\"entry_price\":%f,\"stop_loss\":%f,\"ticket\":%I64u,\"mode\":\"%s\",\"reason\":\"%s\"}",
+        _Symbol, side, HistoryDealGetDouble(t.deal, DEAL_VOLUME), HistoryDealGetDouble(t.deal, DEAL_PRICE), sl, t.order, IsDemo() ? "demo" : "live", entryReason), r);
    if(code != 201) Print("Website did not record the trade: ", code, " ", r);
 }
 
@@ -192,6 +193,8 @@ void OnTick()
    int dir = (newsState == 2) ? NewsSignal() : TrendSignal();
    if(dir == 0 && newsState == 0 && InpFollowSignal && siteAge <= 10)
       dir = siteSignal == "buy" ? 1 : siteSignal == "sell" ? -1 : 0;
+   entryReason = newsState == 2 ? "EA: news surprise breakout" : "EA: trend pullback";
+   if(newsState == 0 && TrendSignal() == 0) entryReason = "EA: followed website signal";
    gStatus = "Watching";
    if(InpUseSignal && siteAge <= 30 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy")))
       { gStatus = "Website signal disagrees"; return; }
