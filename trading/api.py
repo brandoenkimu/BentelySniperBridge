@@ -185,7 +185,7 @@ def signals(request, account, body):
     signal = Signal.objects.create(
         account=account, symbol=_symbol(body), timeframe=_timeframe(body), direction=direction,
         probability_up=_number(body, "probability_up", low=0, high=1),
-        price=_number(body, "price", low=0), bar_time=bar_time,
+        price=_number(body, "price", low=0), bar_time=bar_time, model=str(body.get("model", ""))[:40],
     )
     if direction != "hold":
         _alert(account.user, f"{signal.symbol} {signal.timeframe}: {direction.upper()} (P(up) {signal.probability_up:.2f}). Model output, not advice.", "signal")
@@ -239,7 +239,8 @@ def ea_feed(request, account, body):
         "signal": signal.direction if signal else "none",
         "p_up": f"{signal.probability_up:.2f}" if signal else "0",
         "age": int((timezone.now() - signal.created_at).total_seconds() // 60) if signal else 9999,
-        "model": resolve_model(account.user, watched.model) if watched else "n/a",
+        "model": (signal.model if signal and signal.model else
+                  resolve_model(account.user, watched.model) if watched else "symbol not watched"),
         "risk": int(risk),
         "headline": " ".join(headline.split())[:120],
     }

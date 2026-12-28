@@ -115,6 +115,7 @@ class Signal(models.Model):
     direction = models.CharField(max_length=5, choices=Direction.choices)
     probability_up = models.FloatField()
     price = models.FloatField()
+    model = models.CharField(max_length=40, blank=True, default="")
     bar_time = models.DateTimeField(null=True, blank=True)  # open time of the last closed bar used
     created_at = models.DateTimeField(auto_now_add=True)
     # Filled in by the warehouse once the next bar has closed.

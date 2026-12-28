@@ -15,10 +15,10 @@ import requests
 
 try:  # imported as a package (tests) or run as a script
     from .risk import daily_loss_breached, position_size
-    from .strategy import predict_next
+    from .strategy import Prediction, predict_next
 except ImportError:
     from risk import daily_loss_breached, position_size
-    from strategy import predict_next
+    from strategy import Prediction, predict_next
 
 BAR_BATCH = 3  # latest closed bars to upload each cycle
 HISTORY_BARS = 500  # uploaded once per symbol so the warehouse can train and score models
@@ -118,6 +118,7 @@ class Agent:
     def __init__(self, api, mt5, execute=False, log=print):
         self.api, self.mt5, self.execute, self.log = api, mt5, execute, log
         self.day, self.day_start_equity = None, None
+        self.signalled = {}  # last bar a signal was sent for
         self.seeded = set()  # symbol/timeframe pairs whose history has been uploaded
 
     def run_once(self):
@@ -160,17 +161,41 @@ class Agent:
         self.seeded.add(key)
         frame = pd.DataFrame(bars)
         frame.index = pd.to_datetime(frame["time"], unit="s")
-        prediction = predict_next(frame, threshold=risk["confidence_threshold"], model=model)
+        prediction, used = self._predict(frame, risk["confidence_threshold"], model)
         last = bars[-1]
-        self.api.post("signals", {
-            "symbol": symbol, "timeframe": timeframe, "direction": prediction.direction,
-            "probability_up": prediction.probability_up, "price": last["close"], "bar_time": last["time"],
-        })
+        if self.signalled.get(key) != last["time"]:  # once per bar, so alerts are not repeated
+            self.api.post("signals", {
+                "symbol": symbol, "timeframe": timeframe, "direction": prediction.direction, "model": used,
+                "probability_up": prediction.probability_up, "price": last["close"], "bar_time": last["time"],
+            })
+            self.signalled[key] = last["time"]
         trade = None
         if self.execute and prediction.direction != "hold":
             trade = self._maybe_trade(symbol, prediction.direction, frame, risk, account)
         self.log(f"{symbol} {timeframe} [{model}] {prediction.direction} p_up={prediction.probability_up:.3f}" + (f" order {trade['ticket']}" if trade else ""))
         return prediction.direction, trade
+
+    def _predict(self, frame, threshold, model):
+        """One model, or with ENSEMBLE=1 a vote of every model the plan allows."""
+        if os.environ.get("ENSEMBLE") != "1":
+            return predict_next(frame, threshold=threshold, model=model), model
+        threshold = float(os.environ.get("SCALP_THRESHOLD", "0.55"))
+        votes = []
+        for name in self.allowed:
+            try:
+                votes.append(predict_next(frame, threshold=threshold, model=name).probability_up)
+            except Exception as exc:  # one failing model must not silence the rest
+                self.log(f"{name}: {exc}")
+        if not votes:
+            raise RuntimeError("No model could score this symbol")
+        p_up = sum(votes) / len(votes)
+        agree = sum((v > 0.5) == (p_up > 0.5) for v in votes) * 2 > len(votes)
+        direction = "hold"
+        if agree and p_up >= threshold:
+            direction = "buy"
+        elif agree and p_up <= 1 - threshold:
+            direction = "sell"
+        return Prediction(direction=direction, probability_up=p_up), f"ensemble of {len(votes)}"
 
     def _maybe_trade(self, symbol, side, frame, risk, account):
         if daily_loss_breached(self.day_start_equity, account["equity"], risk["max_daily_loss_pct"]):
