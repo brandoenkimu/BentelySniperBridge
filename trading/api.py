@@ -6,7 +6,7 @@ hashed. Live trades are accepted only when ALLOW_LIVE_TRADING=1.
 import json
 import math
 import re
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timezone as dt_timezone
 from functools import wraps
 
 from django.conf import settings
@@ -186,7 +186,6 @@ def signals(request, account, body):
         account=account, symbol=_symbol(body), timeframe=_timeframe(body), direction=direction,
         probability_up=_number(body, "probability_up", low=0, high=1),
         price=_number(body, "price", low=0), bar_time=bar_time, model=str(body.get("model", ""))[:40],
-        reason=str(body.get("reason", ""))[:300],
     )
     if direction != "hold":
         _alert(account.user, f"{signal.symbol} {signal.timeframe}: {direction.upper()} (P(up) {signal.probability_up:.2f}). Model output, not advice.", "signal")
@@ -201,11 +200,7 @@ def trades(request, account, body):
     side = str(body.get("side", "")).lower()
     if side not in {"buy", "sell"}:
         raise ApiError("'side' must be buy or sell")
-    signal = (Signal.objects.filter(account=account, symbol=_symbol(body), direction=side,
-                                    created_at__gte=timezone.now() - timedelta(minutes=15)).order_by("-created_at").first())
-    why = [str(body.get("reason", ""))[:80], f"Models: {signal.reason}" if signal and signal.reason else "No matching model signal"]
     trade = Trade.objects.create(
-        signal=signal, reason=". ".join(w for w in why if w)[:400],
         account=account, symbol=_symbol(body), side=side,
         volume=_number(body, "volume", low=0), entry_price=_number(body, "entry_price", low=0),
         stop_loss=_number(body, "stop_loss", low=0), ticket=int(_number(body, "ticket", low=0)), mode=mode,

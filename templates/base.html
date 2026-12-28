@@ -82,8 +82,7 @@
           <li><a class="dropdown-item" href="{% url 'billing:home' %}"><i class="bi bi-credit-card"></i><span><b>Plan and billing</b></span></a></li>
           {% if user.is_vip_or_above %}<li><a class="dropdown-item" href="{% url 'core:mining' %}"><i class="bi bi-bezier2"></i><span><b>Signal mining</b></span></a></li>{% endif %}
           {% if user.is_vvip_or_above %}<li><a class="dropdown-item" href="{% url 'core:research_lab' %}"><i class="bi bi-lightbulb"></i><span><b>Research lab</b></span></a></li>{% endif %}
-          {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:console' %}"><i class="bi bi-sliders"></i><span><b>Admin console</b></span></a></li>
-          <li><a class="dropdown-item" href="{% url 'core:errors' %}"><i class="bi bi-bug"></i><span><b>Error tracker</b></span></a></li>
+          {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:errors' %}"><i class="bi bi-bug"></i><span><b>Error tracker</b></span></a></li>
           <li><a class="dropdown-item" href="{% url 'core:manage_users' %}"><i class="bi bi-people"></i><span><b>Manage users</b></span></a></li>{% endif %}
         </ul>
       </li>
@@ -161,7 +160,6 @@
       {% endif %}
       {% if user.is_vvip_or_above %}<a href="{% url 'core:research_lab' %}"><i class="bi bi-lightbulb"></i>Research lab</a>{% endif %}
       {% if user.is_admin_role %}
-      <a href="{% url 'core:console' %}"><i class="bi bi-sliders"></i>Admin console</a>
       <a href="{% url 'core:admin_overview' %}"><i class="bi bi-shield-lock"></i>Admin overview</a>
       <a href="{% url 'core:errors' %}"><i class="bi bi-bug"></i>Error tracker</a>
       <a href="{% url 'core:manage_users' %}"><i class="bi bi-people"></i>Manage users</a>
