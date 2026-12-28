@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Admin console{% endblock %}
+{% block content %}
+<div class="container section console">
+  <span class="eyebrow">Administration</span>
+  <h1 class="sec-title mb-4">Trading console</h1>
+  <div class="stat-row">{% for label, value in stats %}<div class="panel stat"><small>{{ label }}</small><b>{{ value }}</b></div>{% endfor %}</div>
+  <nav class="tabs">
+    {% for t in tabs %}<a class="{% if t == tab %}on{% endif %}" href="{% url 'core:console_tab' t %}">{{ t|title }}</a>{% endfor %}
+    <a href="{% url 'core:manage_users' %}">Roles</a><a href="{% url 'core:errors' %}">Errors</a>
+  </nav>
+  {% if tab == "symbols" %}
+  <form class="panel add-row" method="post" action="{% url 'core:symbol_save' %}">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <input class="form-control" name="symbol" placeholder="XAUUSDb" required maxlength="30" aria-label="Symbol">
+    <select class="form-select" name="timeframe" aria-label="Timeframe">{% for t in timeframes %}<option {% if t == "M5" %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <select class="form-select" name="model" aria-label="Model">{% for key, info in models.items %}<option value="{{ key }}">{{ info.label }}</option>{% endfor %}</select>
+    <button class="btn btn-gold">Save symbol</button>
+  </form>
+  {% endif %}
+  <div class="panel table-wrap"><table class="table table-dark table-hover mb-0">
+    {% if tab == "trades" %}
+    <thead><tr><th>Time (UTC)</th><th>Member</th><th>Order</th><th>Entry / stop</th><th>Mode</th><th>Why it was taken</th></tr></thead><tbody>
+    {% for r in page_obj %}<tr><td>{{ r.created_at|date:"d M H:i" }}</td><td>{{ r.account.user.username|default:"-" }}</td>
+      <td><span class="side {{ r.side }}">{{ r.side|upper }}</span> {{ r.volume }} {{ r.symbol }}</td><td>{{ r.entry_price }} / {{ r.stop_loss }}</td>
+      <td>{{ r.mode }}</td><td class="why">{{ r.reason|default:"Not recorded" }}</td></tr>
+    {% empty %}<tr><td colspan="6">No trades yet.</td></tr>{% endfor %}</tbody>
+    {% elif tab == "signals" %}
+    <thead><tr><th>Time (UTC)</th><th>Symbol</th><th>Signal</th><th>P(up)</th><th>Reason</th></tr></thead><tbody>
+    {% for r in page_obj %}<tr><td>{{ r.created_at|date:"d M H:i" }}</td><td>{{ r.symbol }} {{ r.timeframe }}</td>
+      <td><span class="side {{ r.direction }}">{{ r.direction|upper }}</span></td><td>{{ r.probability_up|floatformat:2 }}</td><td class="why">{{ r.reason|default:"Not recorded" }}</td></tr>
+    {% empty %}<tr><td colspan="5">No signals yet.</td></tr>{% endfor %}</tbody>
+    {% elif tab == "symbols" %}
+    <thead><tr><th>Symbol</th><th>Timeframe</th><th>Model</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for r in page_obj %}<tr><td>{{ r.symbol }}</td><td>{{ r.timeframe }}</td><td>{{ r.model }}</td><td>{{ r.enabled|yesno:"On,Off" }}</td>
+      <td><form method="post" action="{% url 'core:symbol_save' %}" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="pk" value="{{ r.pk }}">
+        <button class="btn btn-ghost btn-sm" name="action" value="toggle">{{ r.enabled|yesno:"Turn off,Turn on" }}</button>
+        <button class="btn btn-danger-outline btn-sm" name="action" value="delete">Delete</button></form></td></tr>
+    {% empty %}<tr><td colspan="5">No symbols yet.</td></tr>{% endfor %}</tbody>
+    {% else %}
+    <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Joined</th><th></th></tr></thead><tbody>
+    {% for r in page_obj %}<tr><td>{{ r.username }}</td><td>{{ r.email }}</td><td>{{ r.effective_role_display }}</td><td>{{ r.date_joined|date:"d M Y" }}</td>
+      <td><form method="post" action="{% url 'core:user_toggle' r.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">{{ r.is_active|yesno:"Disable,Enable" }}</button></form></td></tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  <div class="d-flex justify-content-between mt-3">
+    <span>{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}</span>
+    <span class="text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}</span>
+  </div>
+</div>
+{% endblock %}

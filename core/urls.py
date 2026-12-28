@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_broker, views_data, views_profile, views_tools
+from . import views, views_broker, views_console, views_data, views_profile, views_tools
 
 app_name = "core"
 
@@ -50,6 +50,10 @@ urlpatterns = [
     path("warehouse/mining/", views_data.mining, name="mining"),
     path("warehouse/export/<str:table>.csv", views_data.export_csv, name="export_csv"),
     # Admin
+    path("console/", views_console.console, name="console"),
+    path("console/symbols/save/", views_console.symbol_save, name="symbol_save"),
+    path("console/users/<int:user_id>/toggle/", views_console.user_toggle, name="user_toggle"),
+    path("console/<str:tab>/", views_console.console, name="console_tab"),
     path("admin-overview/", views.admin_overview, name="admin_overview"),
     path("manage-users/", views.manage_users, name="manage_users"),
     path("manage-users/<int:user_id>/role/", views.set_role, name="set_role"),
