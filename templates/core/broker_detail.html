@@ -18,7 +18,7 @@
 $env:BRIDGE_TOKEN="{{ token }}"
 $env:MT5_LOGIN="{{ account.login }}"
 $env:MT5_SERVER="{{ account.server }}"
-$env:MT5_PASSWORD="your demo password (stays on your PC)"
+$env:MT5_PASSWORD="your MT5 password (stays on your PC)"
 python agent.py --once</code></pre></div>
   </div>
   {% endif %}
@@ -35,7 +35,7 @@ python agent.py --once</code></pre></div>
     <div class="col-lg-6"><div class="panel p-4 h-100">
       <h5>Connect the agent</h5>
       <ol class="plain-list small">
-        <li>Run MetaTrader 5 and log in to this demo account.</li>
+        <li>Run MetaTrader 5 and log in to this account.</li>
         <li>In the <code>bridge_agent</code> folder: <code>pip install -r requirements.txt</code>.</li>
         <li>Easiest: use <a href="{% url 'core:downloads' %}">Downloads</a> to get an agent with all of this already filled in.</li>
         <li>Run <code>python agent.py --once</code>. This page should turn Online.</li>

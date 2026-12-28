@@ -73,8 +73,8 @@ class ProfileForm(forms.ModelForm):
 class BrokerAccountForm(forms.ModelForm):
     class Meta:
         model = BrokerAccount
-        fields = ("label", "broker", "server", "login", "currency")
-        labels = {"label": "Nickname", "login": "MT5 account number", "server": "MT5 server"}
+        fields = ("label", "kind", "broker", "server", "login", "currency")
+        labels = {"label": "Nickname", "kind": "Account type", "login": "MT5 account number", "server": "MT5 server"}
         help_texts = {
             "login": "The number shown in MetaTrader 5. Never enter a password here.",
             "server": "For example MetaQuotes-Demo.",
@@ -87,6 +87,10 @@ class BrokerAccountForm(forms.ModelForm):
         self.fields["broker"].widget.attrs["placeholder"] = "MetaQuotes"
         self.fields["server"].widget.attrs["placeholder"] = "MetaQuotes-Demo"
         self.fields["login"].widget.attrs["placeholder"] = "117327951"
+        self.fields["kind"].required = False
+
+    def clean_kind(self):
+        return self.cleaned_data.get("kind") or BrokerAccount.Kind.DEMO
 
     def clean_login(self):
         value = self.cleaned_data["login"].strip()

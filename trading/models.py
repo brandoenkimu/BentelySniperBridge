@@ -17,6 +17,7 @@ class BrokerAccount(models.Model):
 
     class Kind(models.TextChoices):
         DEMO = "demo", "Demo"
+        LIVE = "live", "Real"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="broker_accounts")
     label = models.CharField(max_length=80)

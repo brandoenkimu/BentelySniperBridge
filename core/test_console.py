@@ -10,7 +10,7 @@ class ConsoleTests(TestCase):
         self.client.force_login(User.objects.create_user("member", password="pw-123456789"))
         self.assertNotEqual(self.client.get(reverse("core:console")).status_code, 200)
         self.client.force_login(User.objects.create_superuser("boss", "b@x.com", "pw-123456789"))
-        for tab in ("trades", "signals", "symbols", "users"):
+        for tab in ("overview", "trades", "signals", "symbols", "users"):
             self.assertEqual(self.client.get(reverse("core:console_tab", args=[tab])).status_code, 200)
         self.client.post(reverse("core:symbol_save"), {"action": "add", "symbol": "XAUUSDb", "timeframe": "M5", "model": "gbm"})
         self.assertTrue(WatchedSymbol.objects.get(symbol="XAUUSDb").enabled)

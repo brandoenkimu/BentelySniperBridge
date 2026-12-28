@@ -16,8 +16,8 @@ input double InpBigEquity    = 10000;   // "Big account" starts at this equity
 input double InpMaxLot       = 5.0;     // Hard lot cap
 
 input group "Entry"
-input ENUM_TIMEFRAMES InpTF      = PERIOD_M5;
-input ENUM_TIMEFRAMES InpTrendTF = PERIOD_M15;
+input ENUM_TIMEFRAMES InpTF      = PERIOD_M1;
+input ENUM_TIMEFRAMES InpTrendTF = PERIOD_M5;
 
 input group "Exits (multiples of ATR)"
 input double InpSL_ATR       = 1.5;
@@ -25,6 +25,14 @@ input double InpTP_ATR       = 3.0;
 input double InpBE_ATR       = 1.0;     // Move stop to entry after this profit
 input double InpTrailStart   = 1.5;
 input double InpTrail_ATR    = 1.0;
+
+input group "Sniper entries, profit locking and exits"
+input int    InpSweepBars    = 12;      // Bars used to find liquidity sweeps and breakouts
+input double InpLockStart    = 0.8;     // ATR profit at which profit locking starts
+input double InpLockPct      = 0.5;     // Share of the gain to lock (0 to 0.9)
+input double InpPartialAt    = 1.0;     // ATR profit for partial close (hedging)
+input double InpPartialPct   = 50;      // Percent of the position to bank (0 = off)
+input double InpExitRSI      = 85;      // Take profit when RSI is this stretched
 
 input group "Adding to winners (hedging accounts)"
 input int    InpMaxAdds      = 2;
@@ -213,8 +221,23 @@ int TrendSignal()
    double f = Val(hFast, 1), s = Val(hSlow, 1), ema = Val(hPull, 1);
    double r1 = Val(hRsi, 1), r2 = Val(hRsi, 2), close = iClose(_Symbol, InpTF, 1);
    if(f <= 0 || s <= 0 || r1 <= 0 || r2 <= 0) return 0;
+   int sniper = SniperSignal();
+   if(sniper != 0 && sniper == (f > s ? 1 : -1)) return sniper;   // only with the trend
    if(f > s && close > ema && r2 < 45 && r1 >= 45) return 1;
    if(f < s && close < ema && r2 > 55 && r1 <= 55) return -1;
+   return 0;
+}
+
+// Liquidity sweep (stop hunt that closes back inside) or a strong breakout
+int SniperSignal()
+{
+   double o = iOpen(_Symbol, InpTF, 1), c = iClose(_Symbol, InpTF, 1), atr = Val(hAtr, 1);
+   double hi = iHigh(_Symbol, InpTF, iHighest(_Symbol, InpTF, MODE_HIGH, InpSweepBars, 2));
+   double lo = iLow(_Symbol, InpTF, iLowest(_Symbol, InpTF, MODE_LOW, InpSweepBars, 2));
+   if(iLow(_Symbol, InpTF, 1) < lo && c > lo && c > o) return 1;
+   if(iHigh(_Symbol, InpTF, 1) > hi && c < hi && c < o) return -1;
+   if(c > hi && c - o > atr * 0.8) return 1;
+   if(c < lo && o - c > atr * 0.8) return -1;
    return 0;
 }
 
@@ -311,23 +334,40 @@ void Enter(int dir, double atr)
 void ManageStops(double atr)
 {
    double minGap = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point;
+   double spread = SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   double rsi = Val(hRsi, 0);
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       if(!Mine(i)) continue;
+      ulong ticket = PositionGetInteger(POSITION_TICKET);
       int d = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? 1 : -1;
       double open = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL);
+      double tp = PositionGetDouble(POSITION_TP), volume = PositionGetDouble(POSITION_VOLUME);
       double price = SymbolInfoDouble(_Symbol, d > 0 ? SYMBOL_BID : SYMBOL_ASK);
-      double gain = (price - open) * d, target = 0;
-      if(gain >= atr * InpBE_ATR) target = open;
-      if(gain >= atr * InpTrailStart)
+      double gain = (price - open) * d;
+
+      // Sniper exit: bank the profit when the move is exhausted
+      if(gain >= atr * InpBE_ATR && rsi > 0 && (d > 0 ? rsi >= InpExitRSI : rsi <= 100 - InpExitRSI))
+      { trade.PositionClose(ticket); continue; }
+
+      // Partial close, once per position
+      if(InpPartialPct > 0 && gain >= atr * InpPartialAt && !GlobalVariableCheck(GV("p" + (string)ticket)) &&
+         AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
       {
-         double trail = price - d * atr * InpTrail_ATR;
-         if((trail - open) * d > 0) target = trail;
+         double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP), min = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
+         double part = NormalizeDouble(MathFloor(volume * InpPartialPct / 100.0 / step) * step, 8);
+         if(part >= min && volume - part >= min && trade.PositionClosePartial(ticket, part))
+            GlobalVariableSet(GV("p" + (string)ticket), 1);
       }
-      if(target == 0 || (price - target) * d <= minGap) continue;
-      target = NormalizeDouble(target, _Digits);
-      if(sl == 0 || (target - sl) * d > atr * 0.1)      // only ever tighten
-         trade.PositionModify(PositionGetInteger(POSITION_TICKET), target, PositionGetDouble(POSITION_TP));
+
+      // Stop only ever moves in the trade's favour: breakeven + costs, then lock a share of the gain, then trail
+      double locked = -1;                    // profit distance to protect
+      if(gain >= atr * InpBE_ATR)      locked = spread * 2;
+      if(gain >= atr * InpLockStart)   locked = MathMax(locked, gain * MathMin(InpLockPct, 0.9));
+      if(gain >= atr * InpTrailStart)  locked = MathMax(locked, gain - atr * InpTrail_ATR);
+      if(locked < 0 || gain - locked <= minGap) continue;
+      double target = NormalizeDouble(open + d * locked, _Digits);
+      if(sl == 0 || (target - sl) * d > atr * 0.05) trade.PositionModify(ticket, target, tp);
    }
 }
 

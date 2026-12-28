@@ -1,7 +1,11 @@
 """Admin console on the site itself, for the everyday jobs otherwise done in Django admin."""
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import require_role
@@ -10,20 +14,26 @@ from core.models import ErrorLog
 from trading.modelinfo import MODEL_INFO
 from trading.models import BrokerAccount, Signal, Trade, WatchedSymbol
 
-TABS = ("trades", "signals", "symbols", "users")
+TABS = ("overview", "trades", "signals", "symbols", "users")
 TIMEFRAMES = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
 
 
 @require_role("admin")
-def console(request, tab="trades"):
-    tab = tab if tab in TABS else "trades"
+def console(request, tab="overview"):
+    tab = tab if tab in TABS else "overview"
     rows = {"trades": Trade.objects.select_related("account__user"), "signals": Signal.objects.select_related("account__user"),
-            "symbols": WatchedSymbol.objects.all(), "users": User.objects.order_by("-date_joined")}[tab]
+            "overview": Trade.objects.select_related("account__user"), "symbols": WatchedSymbol.objects.all(), "users": User.objects.order_by("-date_joined")}[tab]
     stats = [("Members", User.objects.count()), ("Broker accounts", BrokerAccount.objects.count()),
              ("Trades", Trade.objects.count()), ("Signals", Signal.objects.count()), ("Errors logged", ErrorLog.objects.count())]
+    today = timezone.localdate()
+    days = [today - timedelta(days=n) for n in range(13, -1, -1)]
+    counts = [Trade.objects.filter(created_at__date=d).count() for d in days]
+    chart = [(d, c, round(100 * c / max(max(counts), 1))) for d, c in zip(days, counts)]
+    split = [(k, Signal.objects.filter(direction=k).count()) for k in ("buy", "sell", "hold")]
     return render(request, "core/console.html", {
         "tab": tab, "tabs": TABS, "stats": stats, "page_obj": Paginator(rows, 25).get_page(request.GET.get("page")),
-        "models": MODEL_INFO, "timeframes": TIMEFRAMES})
+        "models": MODEL_INFO, "chart": chart, "split": split, "errors": ErrorLog.objects.all()[:5],
+        "live_on": settings.ALLOW_LIVE_TRADING, "timeframes": TIMEFRAMES})
 
 
 @require_role("admin")

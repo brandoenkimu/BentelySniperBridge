@@ -2,6 +2,7 @@
 {% block title %}Admin console{% endblock %}
 {% block content %}
 <div class="container section console">
+  <span class="live-pill {% if live_on %}on{% endif %}">Real trade recording: {{ live_on|yesno:"ON,OFF" }}</span><br>
   <span class="eyebrow">Administration</span>
   <h1 class="sec-title mb-4">Trading console</h1>
   <div class="stat-row">{% for label, value in stats %}<div class="panel stat"><small>{{ label }}</small><b>{{ value }}</b></div>{% endfor %}</div>
@@ -9,6 +10,14 @@
     {% for t in tabs %}<a class="{% if t == tab %}on{% endif %}" href="{% url 'core:console_tab' t %}">{{ t|title }}</a>{% endfor %}
     <a href="{% url 'core:manage_users' %}">Roles</a><a href="{% url 'core:errors' %}">Errors</a>
   </nav>
+  {% if tab == "overview" %}
+  <div class="dash-grid">
+    <div class="panel p-4 wide"><h5>Trades, last 14 days</h5><div class="bars">{% for d, c, h in chart %}<div title="{{ d|date:'d M' }}: {{ c }}"><i style="height:{{ h }}%"></i><small>{{ d|date:"d" }}</small></div>{% endfor %}</div></div>
+    <div class="panel p-4"><h5>Signals</h5>{% for k, n in split %}<div class="d-flex justify-content-between py-1"><span class="side {{ k }}">{{ k|upper }}</span><b>{{ n }}</b></div>{% endfor %}</div>
+    <div class="panel p-4 full"><h5>Latest errors</h5>{% for e in errors %}<div class="why">{{ e }}</div>{% empty %}<div class="why">None logged.</div>{% endfor %}</div>
+  </div>
+  <h5>Latest trades</h5>
+  {% endif %}
   {% if tab == "symbols" %}
   <form class="panel add-row" method="post" action="{% url 'core:symbol_save' %}">{% csrf_token %}<input type="hidden" name="action" value="add">
     <input class="form-control" name="symbol" placeholder="XAUUSDb" required maxlength="30" aria-label="Symbol">
@@ -18,7 +27,7 @@
   </form>
   {% endif %}
   <div class="panel table-wrap"><table class="table table-dark table-hover mb-0">
-    {% if tab == "trades" %}
+    {% if tab == "trades" or tab == "overview" %}
     <thead><tr><th>Time (UTC)</th><th>Member</th><th>Order</th><th>Entry / stop</th><th>Mode</th><th>Why it was taken</th></tr></thead><tbody>
     {% for r in page_obj %}<tr><td>{{ r.created_at|date:"d M H:i" }}</td><td>{{ r.account.user.username|default:"-" }}</td>
       <td><span class="side {{ r.side }}">{{ r.side|upper }}</span> {{ r.volume }} {{ r.symbol }}</td><td>{{ r.entry_price }} / {{ r.stop_loss }}</td>

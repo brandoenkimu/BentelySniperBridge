@@ -4,7 +4,7 @@
 {% include "partials/member_nav.html" %}
 <section class="section dashboard"><div class="container">
   <div class="dash-head fx-up"><div><span class="eyebrow">Connect your resources</span><h1>Broker accounts</h1>
-    <p class="text-secondary mb-0">Register a demo account by number, then connect the bridge agent with its token.</p></div></div>
+    <p class="text-secondary mb-0">Register a demo or real account by number, then connect the bridge agent with its token.</p></div></div>
 
   {% if not user.has_paid_access %}<div class="info-banner mb-4 fx-up">Registering an account is free. To <b>connect</b> it (the agent, models and Telegram alerts) you need a paid plan. <a href="{% url 'billing:pricing' %}">See plans</a>.</div>{% endif %}
   <div class="row g-4">
@@ -18,14 +18,14 @@
         <i class="bi bi-chevron-right"></i>
       </a>
       {% empty %}
-      <div class="panel p-5 text-center fx-up"><div class="empty"><i class="bi bi-plug"></i><h5>No accounts yet</h5><p>Add your MetaTrader 5 demo account to get a connection token.</p></div></div>
+      <div class="panel p-5 text-center fx-up"><div class="empty"><i class="bi bi-plug"></i><h5>No accounts yet</h5><p>Add your MetaTrader 5 demo or real account to get a connection token.</p></div></div>
       {% endfor %}
       <p class="small text-secondary mt-3">{{ accounts|length }} of {{ limit }} accounts used at your level.</p>
     </div>
     <div class="col-lg-5">
       <div class="panel p-4 fx-up d1">
-        <h5 class="mb-1">Add a demo account</h5>
-        <p class="small text-secondary">Demo accounts only. <strong>Never enter a password</strong>; it stays in your MetaTrader 5 terminal.</p>
+        <h5 class="mb-1">Add a trading account</h5>
+        <p class="small text-secondary">Demo or real accounts; test on demo first. <strong>Never enter a password</strong>; it stays in your MetaTrader 5 terminal.</p>
         {% if remaining %}
         <form method="post" novalidate>{% csrf_token %}
           {% for field in form %}

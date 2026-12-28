@@ -14,17 +14,17 @@
           <form method="post" action="{% url 'core:agent_download' a.pk %}">{% csrf_token %}<button class="btn btn-gold" type="submit"><i class="bi bi-box-arrow-down"></i> Download agent for Windows</button></form>
         </div>
       </div>
-      {% empty %}<div class="panel p-5 text-center"><div class="empty"><i class="bi bi-plug"></i><h5>Add a demo account first</h5><p>The agent is made for one of your broker accounts.</p><a class="btn btn-gold" href="{% url 'core:brokers' %}">Add broker account</a></div></div>{% endfor %}
+      {% empty %}<div class="panel p-5 text-center"><div class="empty"><i class="bi bi-plug"></i><h5>Add a trading account first</h5><p>The agent is made for one of your broker accounts.</p><a class="btn btn-gold" href="{% url 'core:brokers' %}">Add broker account</a></div></div>{% endfor %}
       <p class="small text-secondary">Each download creates a fresh connection token, so an older agent for the same account stops working. Keep the zip private.</p>
     </div>
     <div class="col-lg-5"><div class="panel p-4 fx-up d1"><h5>After you download</h5>
       <ol class="plain-list small">
-        <li>Open MetaTrader 5 and log in to your <b>demo</b> account.</li>
-        <li>Unzip the folder. Open <code>.env</code> in Notepad and type your demo password after <code>MT5_PASSWORD=</code>. It stays on your PC.</li>
+        <li>Open MetaTrader 5 and log in to your <b>demo or real</b> account.</li>
+        <li>Unzip the folder. Open <code>.env</code> in Notepad and type your MT5 password after <code>MT5_PASSWORD=</code>. It stays on your PC.</li>
         <li>Double-click <code>start.bat</code>. The first run sets itself up.</li>
         <li>Come back here. Your account turns <b>Online</b> and signals start to appear.</li>
       </ol>
-      <p class="small text-secondary mb-0">Orders are placed only if <code>MT5_EXECUTION_ENABLED=1</code> in <code>.env</code>, and only on demo accounts.</p></div></div>
+      <p class="small text-secondary mb-0">Orders are placed only if <code>MT5_EXECUTION_ENABLED=1</code> in <code>.env</code>, . Real accounts also need <code>ALLOW_LIVE=1</code>.</p></div></div>
   </div>
 </div></section>
 {% endblock %}

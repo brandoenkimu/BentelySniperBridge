@@ -21,7 +21,7 @@
         <tbody>{% for s in signals %}<tr><td>{{ s.created_at|date:"Y-m-d H:i" }}</td><td>{{ s.symbol }}</td><td>{{ s.timeframe }}</td>
           <td><span class="pill pill-{{ s.direction }}">{{ s.get_direction_display }}</span></td><td>{{ s.probability_up|floatformat:3 }}</td><td>{{ s.price|floatformat:5 }}</td></tr>{% endfor %}</tbody>
       </table></div>
-      {% else %}<p class="text-secondary mb-0">No signals yet. They appear here once the bridge has run on a demo account.</p>{% endif %}
+      {% else %}<p class="text-secondary mb-0">No signals yet. They appear here once the bridge has run on a connected account.</p>{% endif %}
     </div>
     {% if limited %}<div class="info-banner mt-4">You see the latest {{ limit }} signals. Regular and above see the full history with symbol filters. <a href="{% url 'core:access' %}">Compare levels</a>.</div>{% endif %}
     <p class="text-secondary small mt-3">Model output, not advice. Most retail traders lose money.</p>

@@ -113,6 +113,7 @@
           </a>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="{% url 'core:profile' %}"><i class="bi bi-person-gear"></i><span><b>Profile</b></span></a></li>
+            {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:console' %}"><i class="bi bi-sliders"></i><span><b>Admin dashboard</b></span></a></li>{% endif %}
             {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i><span><b>Django admin</b></span></a></li>{% endif %}
             <li>
               <form method="post" action="{% url 'accounts:logout' %}" class="px-2 pt-2">{% csrf_token %}

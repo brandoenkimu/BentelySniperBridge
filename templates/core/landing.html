@@ -10,13 +10,13 @@
   <div class="container hero-content">
     <div class="row align-items-center g-5">
       <div class="col-lg-7">
-        <span class="eyebrow fx-up">Research &middot; Data warehouse &middot; Demo first</span>
+        <span class="eyebrow fx-up">Research &middot; Data warehouse &middot; Demo and real accounts</span>
         <h1 class="hero-title">
           <span class="line"><span>Test First.</span></span>
           <span class="line"><span class="gold">Trade With</span></span>
           <span class="line"><span>Discipline.</span></span>
         </h1>
-        <p class="hero-sub fx-up d3">{{ BRAND_NAME }} connects your MetaTrader 5 demo account to a transparent ML signal model, a data warehouse that scores every signal, and a dashboard that shows what worked and what didn't.</p>
+        <p class="hero-sub fx-up d3">{{ BRAND_NAME }} connects your MetaTrader 5 demo or real account to a transparent ML signal model, a data warehouse that scores every signal, and a dashboard that shows what worked and what didn't.</p>
         <div class="d-flex flex-wrap align-items-center gap-3 fx-up d4">
           {% if user.is_authenticated %}
             <a class="btn btn-gold btn-lg" href="{% url 'core:dashboard' %}">Open dashboard <i class="bi bi-arrow-right"></i></a>
@@ -45,7 +45,7 @@
 <!-- Stats -->
 <div class="container stats-wrap">
   <div class="stats reveal">
-    <div class="stat"><i class="bi bi-shield-check"></i><div><strong data-count="100" data-suffix="%">100%</strong><span>Demo-only execution</span></div></div>
+    <div class="stat"><i class="bi bi-shield-check"></i><div><strong data-count="100" data-suffix="%">100%</strong><span>Real trading is opt-in</span></div></div>
     <div class="stat"><i class="bi bi-sliders"></i><div><strong data-count="0.5" data-decimals="1" data-suffix="%">0.5%</strong><span>Max risk per trade</span></div></div>
     <div class="stat"><i class="bi bi-hourglass-split"></i><div><strong data-count="2" data-suffix="%">2%</strong><span>Daily loss stop</span></div></div>
     <div class="stat"><i class="bi bi-clock-history"></i><div><strong data-count="9">9</strong><span>Timeframes, M1 to MN1</span></div></div>
@@ -71,7 +71,7 @@
         <svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C30 60 40 30 70 40 S110 75 140 50 S190 10 220 30 S270 55 300 20" fill="none" stroke="#f2c230" stroke-width="2.5"/></svg>
       </div>
       <div class="tool spot reveal d1"><i class="bi bi-database"></i><h5>Data warehouse</h5><p>Bars, signals, trades and snapshots, scored as each next bar closes.</p></div>
-      <div class="tool spot reveal d2"><i class="bi bi-plug"></i><h5>Your account, connected</h5><p>Register a demo account by number and push data with a token.</p></div>
+      <div class="tool spot reveal d2"><i class="bi bi-plug"></i><h5>Your account, connected</h5><p>Register a demo or real account by number and push data with a token.</p></div>
       <div class="tool spot wide reveal d1"><i class="bi bi-shield-check"></i><h5>Hard risk limits</h5><p>Per-trade risk, a daily loss stop, an open-position cap and a minimum-lot check, enforced in code.</p></div>
       <div class="tool spot reveal d2"><i class="bi bi-telegram"></i><h5>Telegram</h5><p>Alerts with an allow-list.</p></div>
       <div class="tool spot reveal d3"><i class="bi bi-bezier2"></i><h5>Signal mining</h5><p>Hit rates with honest intervals.</p></div>
@@ -92,7 +92,7 @@
           <li><i class="bi bi-check2-circle"></i>Hit rates with honest confidence intervals</li>
           <li><i class="bi bi-check2-circle"></i>Data freshness for every warehouse table</li>
         </ul>
-        <a class="btn btn-gold-outline" href="{% url 'accounts:register' %}">Open your dashboard <i class="bi bi-arrow-right"></i></a>
+        {% if not user.is_authenticated %}<a class="btn btn-gold-outline" href="{% url 'accounts:register' %}">Open your dashboard <i class="bi bi-arrow-right"></i></a>{% else %}<a class="btn btn-gold-outline mt-2" href="{% url 'core:dashboard' %}">Go to dashboard</a>{% endif %}
       </div>
       <div class="col-lg-7 reveal d1">
         <figure class="browser">
@@ -151,7 +151,7 @@
           <li><i class="bi bi-check2-circle"></i>FAQ and contact</li>
           <li><i class="bi bi-lock"></i><span class="text-secondary">Dashboard, signals and tools need an account</span></li>
         </ul>
-        <a class="btn btn-gold mt-2" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>
+        {% if not user.is_authenticated %}<a class="btn btn-gold mt-2" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>{% else %}<a class="btn btn-gold-outline mt-2" href="{% url 'core:dashboard' %}">Go to dashboard</a>{% endif %}
       </div>
       <div class="panel p-4 reveal d1">
         <h5><i class="bi bi-people me-2 gold"></i>As a member</h5>
@@ -192,8 +192,8 @@
 <section class="section cta">
   <div class="container text-center reveal">
     <h2 class="display-6 fw-bold mb-3">Start by testing, <span class="gold-serif">not trusting.</span></h2>
-    <p class="text-secondary mb-4">Create an account, connect a demo account, and let the warehouse tell you what the model really does.</p>
-    <a class="btn btn-gold btn-lg" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>
+    <p class="text-secondary mb-4">{% if user.is_authenticated %}Connect{% else %}Create an account, connect{% endif %} a demo or real account, and let the warehouse tell you what the model really does.</p>
+    {% if not user.is_authenticated %}<a class="btn btn-gold btn-lg" href="{% url 'accounts:register' %}">Create account <i class="bi bi-arrow-right"></i></a>{% else %}<a class="btn btn-gold-outline mt-2" href="{% url 'core:dashboard' %}">Go to dashboard</a>{% endif %}
   </div>
 </section>
 {% endblock %}

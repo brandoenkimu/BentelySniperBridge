@@ -49,7 +49,7 @@
         {% elif selected %}<span class="small text-secondary">{{ selected.label }}</span>{% endif %}
       </div>
       {% if chart.equity.values %}<div class="chart-box"><canvas id="equityChart"></canvas></div>
-      {% else %}<div class="empty"><i class="bi bi-graph-up"></i><p>{% if selected %}No snapshots yet. Run the agent once and equity appears here.{% else %}Connect a demo account to see its equity curve.{% endif %}</p>
+      {% else %}<div class="empty"><i class="bi bi-graph-up"></i><p>{% if selected %}No snapshots yet. Run the agent once and equity appears here.{% else %}Connect a demo or real account to see its equity curve.{% endif %}</p>
         <a class="btn btn-gold-outline btn-sm" href="{% url 'core:brokers' %}">{% if selected %}Connection steps{% else %}Add broker account{% endif %}</a></div>{% endif %}
     </div>
 

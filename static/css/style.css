@@ -432,3 +432,9 @@ footer{background:var(--bg)}
 .table-wrap{overflow-x:auto}.table-wrap .table{--bs-table-bg:transparent;font-size:.88rem}.why{min-width:280px;color:var(--muted)}
 .side{font-weight:700}.side.buy{color:#2fd28b}.side.sell{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}@view-transition{navigation:none}}
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-bottom:1.4rem}.dash-grid .full{grid-column:1/-1}
+@media (max-width:767px){.dash-grid{grid-template-columns:1fr}}
+.bars{display:flex;align-items:flex-end;gap:6px;height:170px}.bars>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bars i{width:100%;min-height:2px;border-radius:6px 6px 0 0;background:var(--grad);animation:grow .7s ease-out}.bars small{color:var(--muted)}
+@keyframes grow{from{height:0}}
+.live-pill{display:inline-block;padding:.2rem .8rem;border-radius:99px;border:1px solid var(--line);font-size:.75rem;margin-bottom:.8rem}.live-pill.on{border-color:var(--red);color:var(--red)}

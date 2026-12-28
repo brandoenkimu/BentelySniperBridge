@@ -74,7 +74,7 @@ def _onboarding(user, accounts):
          "url": reverse("billing:pricing"), "cta": "See plans"},
         {"title": "Connect Telegram", "text": "One tap. No codes to copy.", "done": bool(user.telegram_chat_id),
          "url": reverse("core:profile") + "#telegram", "cta": "Connect"},
-        {"title": "Add your demo account", "text": "Just the account number. Never a password.", "done": bool(accounts),
+        {"title": "Add your trading account", "text": "Just the account number. Never a password.", "done": bool(accounts),
          "url": reverse("core:brokers"), "cta": "Add account"},
         {"title": "Download and start your agent", "text": "Pre-filled. Double-click start.bat.", "done": any(a.last_seen for a in accounts),
          "url": reverse("core:downloads") if user.has_paid_access else reverse("billing:pricing"), "cta": "Download"},
@@ -171,7 +171,7 @@ def trade_log(request):
     ]
     return render(request, "core/table.html", {
         "title": "Trade log",
-        "intro": "Demo executions recorded by the platform. Past results do not predict future results.",
+        "intro": "Executions recorded by the platform. Past results do not predict future results.",
         "headers": ["Time (UTC)", "Symbol", "Side", "Volume", "Entry", "Stop", "Ticket", "Mode"],
         "rows": rows,
     })
