@@ -213,8 +213,19 @@ def trades(request, account, body):
         volume=_number(body, "volume", low=0), entry_price=_number(body, "entry_price", low=0),
         stop_loss=_number(body, "stop_loss", low=0), ticket=int(_number(body, "ticket", low=0)), mode=mode,
     )
-    _alert(account.user, f"{mode.title()} order {trade.side.upper()} {trade.volume} {trade.symbol}, stop {trade.stop_loss:.5f}, ticket {trade.ticket}.", "trade")
+    if not body.get("quiet"):  # the EA sends one combined message instead
+        _alert(account.user, f"{mode.title()} order {trade.side.upper()} {trade.volume} {trade.symbol}, stop {trade.stop_loss:.5f}, ticket {trade.ticket}.", "trade")
     return JsonResponse({"ok": True, "id": trade.pk}, status=201)
+
+
+@token_api(["POST"])
+def events(request, account, body):
+    """One ready-made trade message from the EA (entry summary or close result)."""
+    message = str(body.get("message", "")).strip()[:400]
+    if not message:
+        raise ApiError("'message' is required")
+    _alert(account.user, message, "trade")
+    return JsonResponse({"ok": True}, status=201)
 
 
 def _alert(user, text, kind):

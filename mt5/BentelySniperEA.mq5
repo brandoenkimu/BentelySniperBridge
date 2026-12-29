@@ -28,6 +28,11 @@ input double InpBasketStart  = 0.5;     // Basket trail starts at this profit (%
 input double InpBasketGive   = 30;      // Close all if this % of peak basket profit is lost
 
 input group "Sniper entries, profit locking and exits"
+input bool   InpConfirm      = true;    // Wait for the next candle to confirm a setup
+input double InpSpikeATR     = 2.5;     // A candle this many ATR wide is a spike: do not chase
+input int    InpSpikeWait    = 3;       // Candles to stand aside after a spike
+input bool   InpReversalExit = true;    // Close profitable trades when reversal signs appear
+input double InpStepPct      = 10;      // Bank all profit each time equity grows this % (0 = off)
 input bool   InpFastEntry    = false;   // Enter inside the candle on a momentum breakout
 input double InpTargetPct    = 10;      // Position profit (% of equity) that starts tight trailing (0 = off)
 input double InpTargetLock   = 0.8;     // Share of profit locked once the target is reached
@@ -73,7 +78,10 @@ color calColor[4];
 datetime calRead = 0;
 CTrade trade;
 int hFast, hSlow, hPull, hRsi, hAtr;
-datetime fastBar = 0, lastBar = 0, newsChecked = 0;
+int pendingDir = 0;
+string exitReason = "", closedWhy = "";
+double closedPL = 0; int closedCount = 0;
+datetime closedAt = 0, fastBar = 0, lastBar = 0, newsChecked = 0;
 int dayEntries = 0, entryDay = 0;
 bool paused = false, minimized = false;
 int newsState = 0, newsBias = 0;       // state: 0 normal, 1 blocked, 2 reaction
@@ -117,7 +125,7 @@ int OnInit()
 }
 
 void OnDeinit(const int reason) { EventKillTimer(); ChartSetInteger(0, CHART_MOUSE_SCROLL, true); ObjectsDeleteAll(0, P); }
-void OnTimer() { DailyGuard(); CheckNews(); ReadCalendar(); SyncSite(); Stats(); Draw(); }
+void OnTimer() { DailyGuard(); CheckNews(); FlushCloses(); ReadCalendar(); SyncSite(); Stats(); Draw(); }
 
 int Http(string method, string path, string body, string &reply)
 {
@@ -158,15 +166,39 @@ void SyncSite()
         (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoString(ACCOUNT_CURRENCY), IsDemo() ? "true" : "false"), r);
 }
 
+void Notify(string message)
+{
+   if(MQLInfoInteger(MQL_TESTER) || InpToken == "") return;
+   StringReplace(message, "\"", "'");
+   string r;
+   Http("POST", "events", "{\"message\":\"" + message + "\"}", r);
+}
+
+void FlushCloses()
+{
+   if(closedCount == 0 || TimeLocal() - closedAt < 3) return;
+   Notify(StringFormat("%s CLOSED %d order(s): %s%.2f %s. %s. %s", _Symbol, closedCount, closedPL >= 0 ? "PROFIT +" : "LOSS ",
+          closedPL, AccountInfoString(ACCOUNT_CURRENCY), closedWhy, IsDemo() ? "Demo" : "Real"));
+   closedCount = 0; closedPL = 0;
+}
+
 // Report each new entry to the website
 void OnTradeTransaction(const MqlTradeTransaction &t, const MqlTradeRequest &req, const MqlTradeResult &res)
 {
    if(t.type != TRADE_TRANSACTION_DEAL_ADD || MQLInfoInteger(MQL_TESTER) || InpToken == "" || !HistoryDealSelect(t.deal)) return;
-   if(HistoryDealGetInteger(t.deal, DEAL_MAGIC) != gMagic || HistoryDealGetString(t.deal, DEAL_SYMBOL) != _Symbol ||
-      HistoryDealGetInteger(t.deal, DEAL_ENTRY) != DEAL_ENTRY_IN) return;
+   if(HistoryDealGetInteger(t.deal, DEAL_MAGIC) != gMagic || HistoryDealGetString(t.deal, DEAL_SYMBOL) != _Symbol) return;
+   if(HistoryDealGetInteger(t.deal, DEAL_ENTRY) == DEAL_ENTRY_OUT)
+   {
+      long why = HistoryDealGetInteger(t.deal, DEAL_REASON);
+      closedWhy = why == DEAL_REASON_SL ? "Stop or trailing stop hit" : why == DEAL_REASON_TP ? "Take profit hit" : exitReason;
+      closedPL += HistoryDealGetDouble(t.deal, DEAL_PROFIT) + HistoryDealGetDouble(t.deal, DEAL_SWAP) + HistoryDealGetDouble(t.deal, DEAL_COMMISSION);
+      closedCount++; closedAt = TimeLocal();
+      return;
+   }
+   if(HistoryDealGetInteger(t.deal, DEAL_ENTRY) != DEAL_ENTRY_IN) return;
    string r, side = HistoryDealGetInteger(t.deal, DEAL_TYPE) == DEAL_TYPE_BUY ? "buy" : "sell";
    double sl = PositionSelectByTicket(t.position) ? PositionGetDouble(POSITION_SL) : 0;
-   int code = Http("POST", "trades", StringFormat("{\"symbol\":\"%s\",\"side\":\"%s\",\"volume\":%.2f,\"entry_price\":%f,\"stop_loss\":%f,\"ticket\":%I64u,\"mode\":\"%s\",\"reason\":\"%s\"}",
+   int code = Http("POST", "trades", StringFormat("{\"symbol\":\"%s\",\"side\":\"%s\",\"volume\":%.2f,\"entry_price\":%f,\"stop_loss\":%f,\"ticket\":%I64u,\"mode\":\"%s\",\"reason\":\"%s\",\"quiet\":true}",
         _Symbol, side, HistoryDealGetDouble(t.deal, DEAL_VOLUME), HistoryDealGetDouble(t.deal, DEAL_PRICE), sl, t.order, IsDemo() ? "demo" : "live", entryReason), r);
    if(code != 201) Print("Website did not record the trade: ", code, " ", r);
 }
@@ -236,7 +268,19 @@ void OnTick()
    gStatus = "Watching";
    if(InpUseSignal && siteAge <= 3 * PeriodSeconds(gTF) / 60 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy")))
       { gStatus = "Website signal disagrees"; return; }
-   if(dir != 0) Enter(dir, atr);
+   if(InpConfirm && newsState == 0)
+   {
+      int ready = 0;
+      if(pendingDir != 0 && (iClose(_Symbol, gTF, 1) - iClose(_Symbol, gTF, 2)) * pendingDir > 0) ready = pendingDir;
+      pendingDir = ready == 0 ? dir : 0;
+      if(ready == 0) { if(dir != 0) gStatus = "Setup found: waiting to confirm"; return; }
+      dir = ready;
+      entryReason = "Confirmed setup";
+   }
+   if(dir == 0) return;
+   if(newsState == 0 && Spike(atr))        { gStatus = "Volatility spike: not chasing"; return; }
+   if(ReversalScore(dir, atr) >= 2)        { gStatus = "Reversal signs: entry skipped"; return; }
+   Enter(dir, atr);
 }
 
 // Breakout with momentum in the trend direction, without waiting for the close. One per candle.
@@ -247,10 +291,32 @@ void FastEntry(double atr, datetime bar)
    if(f > sl && c - o > atr * 0.6 && c > iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, InpSweepBars, 1))) dir = 1;
    if(f < sl && o - c > atr * 0.6 && c < iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, InpSweepBars, 1))) dir = -1;
    if(dir == 0 || f <= 0 || sl <= 0 || newsState != 0 || !Gates(atr)) return;
+   if(Spike(atr) || ReversalScore(dir, atr) >= 2) return;
    if(InpUseSignal && siteAge <= 3 * PeriodSeconds(gTF) / 60 && siteSignal == (dir > 0 ? "sell" : "buy")) return;
    fastBar = bar;
    entryReason = "EA: fast breakout";
    Enter(dir, atr);
+}
+
+bool Spike(double atr)
+{
+   for(int i = 0; i <= InpSpikeWait; i++)
+      if(iHigh(_Symbol, gTF, i) - iLow(_Symbol, gTF, i) > atr * InpSpikeATR) return true;
+   return false;
+}
+
+// Signs that a move in direction d is running out: RSI divergence, rejection wick, engulfing candle
+int ReversalScore(int d, double atr)
+{
+   int score = 0;
+   double o = iOpen(_Symbol, gTF, 1), c = iClose(_Symbol, gTF, 1), h = iHigh(_Symbol, gTF, 1), l = iLow(_Symbol, gTF, 1);
+   int k = d > 0 ? iHighest(_Symbol, gTF, MODE_HIGH, 20, 4) : iLowest(_Symbol, gTF, MODE_LOW, 20, 4);
+   bool newExtreme = d > 0 ? h > iHigh(_Symbol, gTF, k) : l < iLow(_Symbol, gTF, k);
+   if(newExtreme && (Val(hRsi, 1) - Val(hRsi, k)) * d < -5) score++;                  // divergence
+   double wick = d > 0 ? h - MathMax(o, c) : MathMin(o, c) - l;
+   if(wick > MathAbs(c - o) * 1.5 && wick > atr * 0.4) score++;                       // rejection
+   if((c - o) * d < 0 && MathAbs(c - o) > MathAbs(iClose(_Symbol, gTF, 2) - iOpen(_Symbol, gTF, 2)) && (c - iOpen(_Symbol, gTF, 2)) * d < 0) score++;
+   return score;
 }
 
 double Val(int handle, int shift)
@@ -411,7 +477,10 @@ void Enter(int dir, double atr)
       if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING) return;
       if(count >= MaxPositions() || !safe || (price - lastEntry) * dir < atr * InpAddStepATR) return;
    }
-   double sl = NormalizeDouble(price - dir * atr * gSL, _Digits);
+   double swing = dir > 0 ? iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, 10, 0))
+                          : iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, 10, 0));
+   double dist = MathMax(atr * gSL, (price - swing) * dir + atr * 0.3);
+   double sl = NormalizeDouble(price - dir * MathMin(dist, atr * 3), _Digits);
    double tp = NormalizeDouble(price + dir * atr * gTP, _Digits);
    // Total risk per signal stays the same; bigger accounts split it into more orders
    int orders = count > 0 ? 1 : BaseEntries();
@@ -419,14 +488,19 @@ void Enter(int dir, double atr)
    double lots = Lots(dir, price, sl, factor / orders);
    if(lots <= 0 && orders > 1) { orders = 1; lots = Lots(dir, price, sl, factor); }
    if(lots <= 0) { gStatus = "Account too small for this stop"; return; }
+   int opened = 0;
    for(int k = 0; k < orders; k++)
    {
       // later orders take profit further out, leaving runners for the trail
       double target = NormalizeDouble(price + (tp - price) * (1.0 + 0.5 * k), _Digits);
       bool ok = dir > 0 ? trade.Buy(lots, _Symbol, 0, sl, target, "BSB") : trade.Sell(lots, _Symbol, 0, sl, target, "BSB");
       if(!ok) { Print("Order failed: ", trade.ResultRetcodeDescription()); break; }
-      dayEntries++;
+      dayEntries++; opened++;
    }
+   if(opened > 0)
+      Notify(StringFormat("%s %s %d order(s), %.2f lots at %s, stop %s. Why: %s, %s chart, RSI %.0f. %s", _Symbol,
+             dir > 0 ? "BUY" : "SELL", opened, lots * opened, DoubleToString(price, _Digits), DoubleToString(sl, _Digits),
+             entryReason, StringSubstr(EnumToString(gTF), 7), Val(hRsi, 1), IsDemo() ? "Demo" : "Real"));
 }
 
 int BaseEntries()
@@ -475,6 +549,7 @@ void ManageBasket()
    if(total > peak) { peak = total; GlobalVariableSet(key, peak); }
    bool flipped = siteAge <= 2 * PeriodSeconds(gTF) / 60 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy"));
    if(total > peak * (1 - InpBasketGive / 100.0) && !(flipped && total > 0)) return;
+   exitReason = flipped ? "Model signal reversed" : "Group trailing exit";
    for(int i = PositionsTotal() - 1; i >= 0; i--)
       if(Mine(i)) trade.PositionClose(PositionGetInteger(POSITION_TICKET));
 }
@@ -496,7 +571,10 @@ void ManageStops(double atr)
 
       // Sniper exit: bank the profit when the move is exhausted
       if(gain >= atr * InpBE_ATR && rsi > 0 && (d > 0 ? rsi >= InpExitRSI : rsi <= 100 - InpExitRSI))
-      { trade.PositionClose(ticket); continue; }
+      { exitReason = "Move exhausted (RSI)"; trade.PositionClose(ticket); continue; }
+
+      if(InpReversalExit && gain >= atr * InpBE_ATR && ReversalScore(d, atr) >= 2)
+      { exitReason = "Reversal signs, profit taken"; trade.PositionClose(ticket); continue; }
 
       // Partial close, once per position
       if(InpPartialPct > 0 && gain >= atr * InpPartialAt && !GlobalVariableCheck(GV("p" + (string)ticket)) &&
@@ -504,8 +582,11 @@ void ManageStops(double atr)
       {
          double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP), min = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
          double part = NormalizeDouble(MathFloor(volume * InpPartialPct / 100.0 / step) * step, 8);
-         if(part >= min && volume - part >= min && trade.PositionClosePartial(ticket, part))
-            GlobalVariableSet(GV("p" + (string)ticket), 1);
+         if(part >= min && volume - part >= min)
+         {
+            exitReason = "Partial profit banked";
+            if(trade.PositionClosePartial(ticket, part)) GlobalVariableSet(GV("p" + (string)ticket), 1);
+         }
       }
 
       // Stop only ever moves in the trade's favour: breakeven + costs, then lock a share of the gain, then trail
@@ -536,12 +617,14 @@ void TimeExits()
    {
       if(!Mine(i)) continue;
       if(gHold > 0 && (now.hour >= InpCloseHour || TimeCurrent() - PositionGetInteger(POSITION_TIME) >= gHold * 60))
-         trade.PositionClose(PositionGetInteger(POSITION_TICKET));
+         { exitReason = "Time limit or end of day"; trade.PositionClose(PositionGetInteger(POSITION_TICKET)); }
    }
 }
 
 void CloseAll()
 {
+   if(Halted()) exitReason = "Daily loss limit";
+   else if(exitReason != "Equity step banked") exitReason = "Closed from dashboard";
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       ulong t = PositionGetTicket(i);                   // all symbols, this EA only
@@ -565,7 +648,20 @@ void DailyGuard()
       GlobalVariableSet(GV("halt"), 0);
    }
    if(eq <= GlobalVariableGet(GV("eq")) * (1 - InpDailyLossPct / 100.0)) GlobalVariableSet(GV("halt"), 1);
-   if(Halted()) CloseAll();             // retried until everything is closed
+   if(Halted()) { CloseAll(); return; }  // retried until everything is closed
+   // Profit ladder: bank everything each time equity climbs a step, then aim for the next step
+   if(InpStepPct <= 0) return;
+   double base = GlobalVariableGet(GV("step"));
+   if(base <= 0) { GlobalVariableSet(GV("step"), eq); return; }
+   int mine = 0;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(PositionGetTicket(i) > 0 && Ours(PositionGetInteger(POSITION_MAGIC))) mine++;
+   if(mine > 0 && eq >= base * (1 + InpStepPct / 100.0))
+   {
+      exitReason = "Equity step banked";
+      CloseAll();
+      GlobalVariableSet(GV("step"), AccountInfoDouble(ACCOUNT_EQUITY));
+   }
 }
 
 //--- Dashboard (all positions scale with the Windows display setting)

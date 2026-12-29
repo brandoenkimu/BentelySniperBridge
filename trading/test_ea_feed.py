@@ -13,3 +13,7 @@ class HeadlineTests(SimpleTestCase):
         self.assertEqual(headlines.impact("FOMC rate decision due"), "H")
         self.assertEqual(headlines.impact("Schnabel: Interview"), "M")
         self.assertEqual(headlines.impact("Software award announced"), "L")  # "war" inside a word
+
+    def test_events_route_exists(self):
+        from django.urls import reverse
+        self.assertTrue(reverse("api:events").endswith("/events"))
