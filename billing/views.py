@@ -29,10 +29,17 @@ def payments_enabled():
     return mpesa.is_configured() and bool(settings.MPESA_CALLBACK_SECRET)
 
 
+def missing_settings():
+    """Names (never values) of payment settings the running site cannot see."""
+    names = ("MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_CALLBACK_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY")
+    return [n for n in names if not getattr(settings, n, "")]
+
+
 def pricing(request):
     rank = user_rank(request.user) if request.user.is_authenticated else 0
     plans = [dict(plan=p, owned=rank >= ROLE_RANK[p.role]) for p in Plan.objects.filter(is_active=True)]
     return render(request, "billing/pricing.html", {"plans": plans, "payments_enabled": payments_enabled(),
+                                                    "missing": missing_settings(),
                                                     "crypto_enabled": crypto.is_configured(),
                                                     "mpesa_number": not request.user.is_authenticated or not request.user.phone
                                                     or request.user.phone.startswith("254")})

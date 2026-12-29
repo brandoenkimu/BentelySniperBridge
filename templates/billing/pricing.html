@@ -8,6 +8,7 @@
 </section>
 <section class="section"><div class="container">
   {% if not payments_enabled and not crypto_enabled %}<div class="info-banner mb-4">Online payments are being set up. Contact an administrator to activate a plan in the meantime.</div>{% endif %}
+  {% if missing and user.is_authenticated and user.is_admin_role %}<div class="info-banner mb-4">Admin only. This deployment has no value for: <b>{{ missing|join:", " }}</b>. Add them in Vercel for Production, then redeploy.</div>{% endif %}
   <div class="plan-grid">
     {% for item in plans %}{% with plan=item.plan %}
     <div class="plan-card {% if plan.role == 'vip' %}featured{% endif %} fx-up d{{ forloop.counter }}">
