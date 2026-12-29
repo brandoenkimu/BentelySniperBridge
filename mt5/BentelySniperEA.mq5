@@ -64,6 +64,9 @@ string siteSignal = "none", siteModel = "n/a", headline = "none", pUp = "0", sit
 int siteAge = 9999; bool siteRisk = false;
 datetime siteOk = 0, siteTried = 0, statsTried = 0;
 string perf[3];
+string feed[5], cal[4];
+color calColor[4];
+datetime calRead = 0;
 CTrade trade;
 int hFast, hSlow, hPull, hRsi, hAtr;
 datetime lastBar = 0, newsChecked = 0;
@@ -96,7 +99,7 @@ int OnInit()
 }
 
 void OnDeinit(const int reason) { EventKillTimer(); ChartSetInteger(0, CHART_MOUSE_SCROLL, true); ObjectsDeleteAll(0, P); }
-void OnTimer() { DailyGuard(); CheckNews(); SyncSite(); Stats(); Draw(); }
+void OnTimer() { DailyGuard(); CheckNews(); ReadCalendar(); SyncSite(); Stats(); Draw(); }
 
 int Http(string method, string path, string body, string &reply)
 {
@@ -123,7 +126,7 @@ void SyncSite()
    siteTried = TimeLocal();
    if(InpToken == "") { siteState = "add your token"; return; }
    string r;
-   int code = Http("GET", "ea/feed?symbol=" + _Symbol, "", r);
+   int code = Http("GET", "ea/feed?symbol=" + _Symbol + "&tf=" + StringSubstr(EnumToString(InpTF), 7), "", r);
    if(code == 402) { siteState = "no active plan"; siteOk = 0; return; }
    if(code == 401) { siteState = "bad token"; siteOk = 0; return; }
    if(code != 200) { siteState = code == -1 ? "allow URL in options" : "error " + (string)code; return; }
@@ -131,9 +134,10 @@ void SyncSite()
    siteSignal = Field(r, "signal"); pUp = Field(r, "p_up"); siteModel = Field(r, "model");
    siteAge = (int)StringToInteger(Field(r, "age")); headline = Field(r, "headline");
    siteRisk = Field(r, "risk") == "1";
-   Http("POST", "snapshot", StringFormat("{\"balance\":%.2f,\"equity\":%.2f,\"open_positions\":%d,\"leverage\":%d,\"currency\":\"%s\"}",
+   for(int i = 0; i < 5; i++) feed[i] = Field(r, "n" + (string)i);
+   Http("POST", "snapshot", StringFormat("{\"balance\":%.2f,\"equity\":%.2f,\"open_positions\":%d,\"leverage\":%d,\"currency\":\"%s\",\"demo\":%s}",
         AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY), PositionsTotal(),
-        (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoString(ACCOUNT_CURRENCY)), r);
+        (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoString(ACCOUNT_CURRENCY), IsDemo() ? "true" : "false"), r);
 }
 
 // Report each new entry to the website
@@ -284,6 +288,51 @@ void CheckNews()
    else if(reacting) { newsState = 2; newsBias = score > 0 ? 1 : -1; }
 }
 
+// High and medium events for this symbol: the last 2 hours and the next 24
+void ReadCalendar()
+{
+   datetime now = TimeTradeServer();
+   if(now - calRead < 15) return;
+   calRead = now;
+   for(int k = 0; k < 4; k++) { cal[k] = ""; calColor[k] = clrSilver; }
+   string cur[2];
+   cur[0] = SymbolInfoString(_Symbol, SYMBOL_CURRENCY_BASE);
+   cur[1] = SymbolInfoString(_Symbol, SYMBOL_CURRENCY_PROFIT);
+   datetime when[]; string line[]; color col[];
+   int n = 0;
+   for(int i = 0; i < 2; i++)
+   {
+      MqlCalendarValue v[];
+      if((i == 1 && cur[1] == cur[0]) || !CalendarValueHistory(v, now - 7200, now + 86400, NULL, cur[i])) continue;
+      for(int j = 0; j < ArraySize(v); j++)
+      {
+         MqlCalendarEvent e;
+         if(!CalendarEventById(v[j].event_id, e) || e.importance < CALENDAR_IMPORTANCE_MODERATE) continue;
+         long mins = ((long)v[j].time - (long)now) / 60;
+         string t = mins >= 0 ? "in " + (string)mins + "m" : (string)(-mins) + "m ago";
+         if(v[j].HasActualValue()) t += " A:" + DoubleToString(v[j].GetActualValue(), 1);
+         if(v[j].HasForecastValue()) t += " F:" + DoubleToString(v[j].GetForecastValue(), 1);
+         ArrayResize(when, n + 1); ArrayResize(line, n + 1); ArrayResize(col, n + 1);
+         when[n] = v[j].time;
+         line[n] = cur[i] + " " + StringSubstr(e.name, 0, 24) + "  " + t;
+         col[n] = e.importance == CALENDAR_IMPORTANCE_HIGH ? C'255,90,90' : clrOrange;
+         n++;
+      }
+   }
+   // soonest upcoming first; recent releases rank by how long ago they were
+   for(int k = 0; k < 4 && k < n; k++)
+   {
+      int best = -1; long score = LONG_MAX;
+      for(int j = 0; j < n; j++)
+      {
+         long s = MathAbs((long)when[j] - (long)now);
+         if(line[j] != "" && s < score) { score = s; best = j; }
+      }
+      if(best < 0) break;
+      cal[k] = line[best]; calColor[k] = col[best]; line[best] = "";
+   }
+}
+
 bool Mine(int i)
 {
    ulong t = PositionGetTicket(i);
@@ -416,7 +465,7 @@ void DailyGuard()
 int S(int v) { return (int)MathRound(v * TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0); }
 
 int scrollY = 0, viewBottom = 500;      // scroll position and panel height
-#define CONTENT_END 428
+#define CONTENT_END 646
 
 bool Pinned(string n)
 {
@@ -499,7 +548,7 @@ void Draw()
    Box("up", 154, 6, 24, 20, C'65,88,165', OBJ_BUTTON, ShortToString(0x25B2), clrWhite, 8);
    Box("dn", 182, 6, 24, 20, C'65,88,165', OBJ_BUTTON, ShortToString(0x25BC), clrWhite, 8);
    Box("mode", 212, 6, 94, 20, IsDemo() ? C'0,110,130' : C'200,40,40', OBJ_BUTTON,
-       IsDemo() ? "DEMO" : (InpAllowLive ? "LIVE MONEY" : "LIVE LOCKED"), clrWhite, 8);
+       IsDemo() ? "DEMO" : (InpAllowLive ? "REAL MONEY" : "REAL: LOCKED"), clrWhite, 8);
    Box("min", 312, 4, 30, 24, C'65,88,165', OBJ_BUTTON, minimized ? "+" : "-");
    if(!minimized)
    {
@@ -508,7 +557,9 @@ void Draw()
          if(Mine(i)) { n++; pl += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP); vol += PositionGetDouble(POSITION_VOLUME); }
       double eq = AccountInfoDouble(ACCOUNT_EQUITY), today = eq - GlobalVariableGet(GV("eq"));
 
-      Section("a", 38, "ACCOUNT");
+      long mode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
+      Section("a", 38, (mode == ACCOUNT_TRADE_MODE_DEMO ? "DEMO" : mode == ACCOUNT_TRADE_MODE_CONTEST ? "CONTEST" : "REAL") +
+              " ACCOUNT  #" + (string)AccountInfoInteger(ACCOUNT_LOGIN));
       Row("bal", 59, "Balance", DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2));
       Row("eq", 76, "Equity", DoubleToString(eq, 2));
       Row("day", 93, "Today", DoubleToString(today, 2), today >= 0 ? clrLime : clrTomato);
@@ -532,16 +583,34 @@ void Draw()
       Box("band", 16, 241, 328, 40, band, OBJ_RECTANGLE_LABEL);
       Text("band1", 22, 243, label, clrWhite, 10);
       Text("band2", 22, 262, high ? Fit(newsText, 48) : "Calendar is clear for this symbol", clrWhite, 8);
-      Text("h1", 22, 286, StringSubstr(headline, 0, 52), siteRisk ? clrTomato : clrSilver, 8);
-      Text("h2", 22, 301, Fit(StringSubstr(headline, 52), 52), siteRisk ? clrTomato : clrSilver, 8);
+      for(int k = 0; k < 4; k++)
+         Text("cal" + (string)k, 22, 286 + k * 16, k == 0 && cal[0] == "" ? "No high or medium events in 24h" : Fit(cal[k], 52), calColor[k], 8);
 
-      Section("p", 322, "CLOSED TRADES  (profit | trades | wins)");
-      Row("p0", 343, "Today", perf[0]);
-      Row("p1", 360, "7 days", perf[1]);
-      Row("p2", 377, "30 days", perf[2]);
+      Section("h", 354, "HEADLINES  (red high | orange medium)");
+      for(int k = 0; k < 5; k++)
+      {
+         string part[];
+         string top = "", rest = "";
+         color c = clrSilver;
+         if(StringSplit(feed[k], '|', part) >= 3)
+         {
+            c = part[0] == "H" ? C'255,90,90' : part[0] == "M" ? clrOrange : clrSilver;
+            string full = part[1] + "m  " + part[2];
+            top = StringSubstr(full, 0, 52);
+            rest = Fit(StringSubstr(full, 52), 52);
+         }
+         else if(k == 0) top = "No headlines for this symbol yet";
+         Text("h" + (string)k + "a", 22, 376 + k * 32, top, c, 8);
+         Text("h" + (string)k + "b", 22, 390 + k * 32, rest, c, 8);
+      }
 
-      Box("st", 16, 400, 328, 24, C'34,40,66', OBJ_RECTANGLE_LABEL);
-      Text("stv", 22, 404, Fit(Halted() ? "Daily loss limit hit" : paused ? "Paused" : gStatus, 46), clrGold);
+      Section("p", 540, "CLOSED TRADES  (profit | trades | wins)");
+      Row("p0", 561, "Today", perf[0]);
+      Row("p1", 578, "7 days", perf[1]);
+      Row("p2", 595, "30 days", perf[2]);
+
+      Box("st", 16, 618, 328, 24, C'34,40,66', OBJ_RECTANGLE_LABEL);
+      Text("stv", 22, 622, Fit(Halted() ? "Daily loss limit hit" : paused ? "Paused" : gStatus, 46), clrGold);
       Box("pause", 16, viewBottom - 38, 158, 32, paused ? C'20,150,90' : C'200,130,20', OBJ_BUTTON, paused ? "RESUME" : "PAUSE", clrWhite, 10);
       Box("close", 186, viewBottom - 38, 158, 32, C'190,50,50', OBJ_BUTTON, "CLOSE ALL", clrWhite, 10);
    }

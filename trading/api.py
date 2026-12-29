@@ -149,6 +149,9 @@ def snapshot(request, account, body):
     if currency:
         account.currency = currency
         fields.append("currency")
+    if isinstance(body.get("demo"), bool):
+        account.kind = BrokerAccount.Kind.DEMO if body["demo"] else BrokerAccount.Kind.LIVE
+        fields.append("kind")
     account.save(update_fields=fields)
     return JsonResponse({"ok": True}, status=201)
 
@@ -237,9 +240,15 @@ def ea_feed(request, account, body):
     symbol = str(request.GET.get("symbol", ""))
     if not SYMBOL_RE.match(symbol):
         raise ApiError("invalid 'symbol'")
+    if account.user.is_admin_role:  # an admin's new chart symbol is added to the watch list once
+        tf = str(request.GET.get("tf", "M1"))
+        if not WatchedSymbol.objects.filter(symbol=symbol).exists():
+            WatchedSymbol.objects.create(symbol=symbol, timeframe=tf if tf in ("M1", "M5", "M15", "M30", "H1") else "M1", enabled=True)
     signal = warehouse.signals_for(account.user).filter(symbol=symbol).order_by("-created_at").first()
     watched = WatchedSymbol.objects.filter(symbol=symbol, enabled=True).first()
-    headline, risk = headlines.summary()
+    news = headlines.for_symbol(symbol)
+    risk = any(level == "H" and age <= 30 for level, age, _ in news)
+    headline = news[0][2] if news else "none"
     lines = {
         "signal": signal.direction if signal else "none",
         "p_up": f"{signal.probability_up:.2f}" if signal else "0",
@@ -247,6 +256,8 @@ def ea_feed(request, account, body):
         "model": (signal.model if signal and signal.model else
                   resolve_model(account.user, watched.model) if watched else "symbol not watched"),
         "risk": int(risk),
-        "headline": " ".join(headline.split())[:120],
+        "headline": headline[:120],
     }
+    for i, (level, age, text) in enumerate(news):
+        lines[f"n{i}"] = f"{level}|{age}|{text[:110]}"
     return HttpResponse("".join(f"{k}={v}\n" for k, v in lines.items()), content_type="text/plain; charset=utf-8")
