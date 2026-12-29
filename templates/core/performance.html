@@ -10,6 +10,14 @@
     <div class="tile spot fx-up d3"><small>Directions</small><strong>{{ by_direction|length }}</strong></div>
     <div class="tile spot fx-up d4"><small>Mode</small><strong>Demo / Real</strong></div>
   </div>
+  <div class="tiles mt-3">
+    <div class="tile"><small>Net result (closed)</small><strong class="{% if result.net >= 0 %}up{% else %}down{% endif %}">{{ result.net|floatformat:2 }}</strong></div>
+    <div class="tile"><small>Closed trades</small><strong>{{ result.closed }}</strong></div>
+    <div class="tile"><small>Win rate</small><strong>{{ result.win_rate|floatformat:0 }}%</strong></div>
+    <div class="tile"><small>Profit factor</small><strong>{{ result.factor|floatformat:2|default:"-" }}</strong></div>
+  </div>
+  <div class="panel p-4 mt-4"><h5>Daily result, last 14 trading days</h5><div class="bars">{% for d, v, h in result.days %}<div title="{{ d|date:'d M' }}: {{ v|floatformat:2 }}"><i class="{% if v < 0 %}loss{% endif %}" style="height:{{ h }}%"></i><small>{{ d|date:"d" }}</small></div>{% empty %}<p class="text-secondary">Results appear once the EA reports closed trades.</p>{% endfor %}</div>
+    {% for name, v in result.by_symbol %}<div class="d-flex justify-content-between py-1"><span>{{ name }}</span><b class="{% if v >= 0 %}up{% else %}down{% endif %}">{{ v|floatformat:2 }}</b></div>{% endfor %}</div>
   <div class="row g-4 mt-1">
     <div class="col-lg-5 fx-up d2"><div class="panel p-4"><h5>Signals by direction</h5>
       <table class="table table-dark brand-table mb-0"><thead><tr><th>Direction</th><th>Count</th></tr></thead><tbody>
@@ -18,6 +26,6 @@
       <table class="table table-dark brand-table mb-0"><thead><tr><th>Symbol</th><th>Signals</th><th>Avg P(up)</th></tr></thead><tbody>
       {% for r in by_symbol %}<tr><td>{{ r.symbol }}</td><td>{{ r.n }}</td><td>{{ r.avg_p|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="3" class="text-secondary">No data yet.</td></tr>{% endfor %}</tbody></table></div></div>
   </div>
-  <div class="info-banner mt-4">Profit and loss is not computed here. Judge results with your MT5 account history and walk-forward tests, net of spread and commission.</div>
+  <div class="info-banner mt-4">Figures cover only closes the EA reported while connected. Your MT5 account history is the full record.</div>
 </div></section>
 {% endblock %}

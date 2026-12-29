@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Notifications | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<div class="container section" style="max-width:760px"><span class="eyebrow">Your account</span><h1 class="sec-title mb-4">Notifications</h1>
+{% for level, title, text, link in notices %}<div class="panel p-3 mb-3 d-flex gap-3 align-items-center notice {{ level }}">
+  <i class="bi {% if level == 'action' %}bi-exclamation-circle{% else %}bi-megaphone{% endif %} fs-4"></i>
+  <div class="flex-grow-1"><b>{{ title }}</b><div class="why">{{ text }}</div></div>
+  {% if link %}<a class="btn btn-gold btn-sm" href="{{ link }}">Fix</a>{% endif %}</div>
+{% empty %}<div class="panel p-4">You are all set.</div>{% endfor %}</div>
+{% endblock %}

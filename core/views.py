@@ -1,3 +1,4 @@
+from trading import results
 import csv
 from datetime import timedelta
 
@@ -157,6 +158,7 @@ def performance(request):
     return render(request, "core/performance.html", {
         "total_signals": qs.count(),
         "total_trades": warehouse.trades_for(request.user).count(),
+        "result": results.summary(warehouse.trades_for(request.user)),
         "by_direction": list(qs.order_by().values("direction").annotate(n=Count("id")).order_by("-n")),
         "by_symbol": list(qs.order_by().values("symbol").annotate(n=Count("id"), avg_p=Avg("probability_up")).order_by("-n")[:10]),
     })
@@ -166,13 +168,14 @@ def performance(request):
 def trade_log(request):
     rows = [
         [t.created_at.strftime("%Y-%m-%d %H:%M"), t.symbol, t.side.upper(), f"{t.volume:.2f}",
-         f"{t.entry_price:.5f}", f"{t.stop_loss:.5f}", t.ticket, t.mode]
+         f"{t.entry_price:.5f}", f"{t.stop_loss:.5f}", t.ticket, t.mode,
+         "Open" if not t.closed_at else f"{t.profit or 0:+.2f}", t.close_reason or "-"]
         for t in warehouse.trades_for(request.user)[:50]
     ]
     return render(request, "core/table.html", {
         "title": "Trade log",
         "intro": "Executions recorded by the platform. Past results do not predict future results.",
-        "headers": ["Time (UTC)", "Symbol", "Side", "Volume", "Entry", "Stop", "Ticket", "Mode"],
+        "headers": ["Time (UTC)", "Symbol", "Side", "Volume", "Entry", "Stop", "Ticket", "Mode", "Result", "Closed by"],
         "rows": rows,
     })
 

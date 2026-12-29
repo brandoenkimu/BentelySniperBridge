@@ -228,6 +228,20 @@ def events(request, account, body):
     return JsonResponse({"ok": True}, status=201)
 
 
+@token_api(["POST"])
+def closes(request, account, body):
+    """A closing deal reported by the EA. Partial closes add up until the position is gone."""
+    trade = Trade.objects.filter(account=account, ticket=int(_number(body, "ticket", low=0))).first()
+    if not trade:
+        return JsonResponse({"ok": False, "detail": "unknown ticket"}, status=201)
+    trade.profit = (trade.profit or 0) + _number(body, "profit")
+    trade.close_reason = str(body.get("reason", ""))[:80]
+    if not body.get("open"):
+        trade.closed_at = timezone.now()
+    trade.save(update_fields=["profit", "close_reason", "closed_at"])
+    return JsonResponse({"ok": True}, status=201)
+
+
 def _alert(user, text, kind):
     try:
         notify_user(user, text, kind)

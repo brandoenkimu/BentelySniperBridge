@@ -440,3 +440,8 @@ footer{background:var(--bg)}
 .live-pill{display:inline-block;padding:.2rem .8rem;border-radius:99px;border:1px solid var(--line);font-size:.75rem;margin-bottom:.8rem}.live-pill.on{border-color:var(--red);color:var(--red)}
 .form-control.dark,.form-control.dark::placeholder{color:#cfd6e6}
 .auth-select{background:transparent;color:inherit;width:100%}.auth-select option{color:#111;background:#fff}
+.bell{position:relative;color:var(--text);font-size:1.2rem;margin-right:.8rem}.bell b{position:absolute;top:-6px;right:-10px;background:var(--red);color:#fff;border-radius:99px;font-size:.65rem;padding:0 .35rem}
+.notice.action{border-left:3px solid #f2c230}.notice.info{border-left:3px solid #4aa8ff}.up{color:#2fd28b!important}.down{color:var(--red)!important}.bars i.loss{background:var(--red)}
+.console .stat{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(145deg,rgba(242,194,48,.08),rgba(13,21,38,.9));transition:transform .25s}
+.console .stat:hover{transform:translateY(-4px)}.console .stat::after{content:"";position:absolute;left:0;top:0;width:100%;height:3px;background:var(--grad)}
+.console .table tbody tr{transition:background .2s}.console .table th{color:var(--muted);text-transform:uppercase;font-size:.72rem;letter-spacing:.08em}

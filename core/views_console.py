@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -10,12 +11,14 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import require_role
 from accounts.models import User
-from core.models import ErrorLog
+from core import notices
+from core.models import Announcement, ErrorLog
+from trading import results
 from billing.models import Plan, Subscription, grant_subscription
 from trading.modelinfo import MODEL_INFO
 from trading.models import BrokerAccount, Signal, Trade, WatchedSymbol
 
-TABS = ("overview", "trades", "signals", "symbols", "users", "plans")
+TABS = ("overview", "trades", "signals", "symbols", "users", "plans", "messages")
 TIMEFRAMES = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
 
 
@@ -23,7 +26,7 @@ TIMEFRAMES = ("M1", "M5", "M15", "M30", "H1", "H4", "D1")
 def console(request, tab="overview"):
     tab = tab if tab in TABS else "overview"
     rows = {"trades": Trade.objects.select_related("account__user"), "signals": Signal.objects.select_related("account__user"),
-            "overview": Trade.objects.select_related("account__user"), "plans": Plan.objects.all(), "symbols": WatchedSymbol.objects.all(), "users": User.objects.order_by("-date_joined")}[tab]
+            "overview": Trade.objects.select_related("account__user"), "plans": Plan.objects.all(), "messages": Announcement.objects.all(), "symbols": WatchedSymbol.objects.all(), "users": User.objects.order_by("-date_joined")}[tab]
     stats = [("Members", User.objects.count()), ("Broker accounts", BrokerAccount.objects.count()),
              ("Trades", Trade.objects.count()), ("Signals", Signal.objects.count()), ("Errors logged", ErrorLog.objects.count())]
     today = timezone.localdate()
@@ -31,6 +34,9 @@ def console(request, tab="overview"):
     counts = [Trade.objects.filter(created_at__date=d).count() for d in days]
     chart = [(d, c, round(100 * c / max(max(counts), 1))) for d, c in zip(days, counts)]
     split = [(k, Signal.objects.filter(direction=k).count()) for k in ("buy", "sell", "hold")]
+    totals = results.summary(Trade.objects.all())
+    stats += [("Open trades", Trade.objects.filter(closed_at__isnull=True).count()), ("Net result", f"{totals['net']:+.2f}"),
+              ("Win rate", f"{totals['win_rate']:.0f}%")]
     return render(request, "core/console.html", {
         "tab": tab, "tabs": TABS, "stats": stats, "page_obj": Paginator(rows, 25).get_page(request.GET.get("page")),
         "models": MODEL_INFO, "plans": Plan.objects.all(), "members": User.objects.filter(is_active=True).order_by("username"), "chart": chart, "split": split, "errors": ErrorLog.objects.all()[:5],
@@ -105,3 +111,20 @@ def plan_assign(request):
             grant_subscription(user, plan, source="admin")
         messages.success(request, f"{plan.name} is now active for {len(users)} member(s).")
     return redirect("core:console_tab", tab="plans")
+
+
+@login_required
+def notifications(request):
+    return render(request, "core/notifications.html", {"notices": notices.for_user(request.user)})
+
+
+@require_role("admin")
+@require_POST
+def announce(request):
+    title, body = request.POST.get("title", "").strip()[:100], request.POST.get("body", "").strip()[:500]
+    if request.POST.get("delete", "").isdigit():
+        Announcement.objects.filter(pk=request.POST["delete"]).delete()
+    elif title and body:
+        Announcement.objects.create(title=title, body=body)
+        messages.success(request, "Announcement published.")
+    return redirect("core:console_tab", tab="messages")

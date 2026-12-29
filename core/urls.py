@@ -50,6 +50,8 @@ urlpatterns = [
     path("warehouse/mining/", views_data.mining, name="mining"),
     path("warehouse/export/<str:table>.csv", views_data.export_csv, name="export_csv"),
     # Admin
+    path("notifications/", views_console.notifications, name="notifications"),
+    path("console/announce/", views_console.announce, name="announce"),
     path("console/", views_console.console, name="console"),
     path("console/symbols/save/", views_console.symbol_save, name="symbol_save"),
     path("console/users/<int:user_id>/toggle/", views_console.user_toggle, name="user_toggle"),

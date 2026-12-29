@@ -60,3 +60,15 @@ class ErrorLog(models.Model):
 
     def __str__(self):
         return f"[{self.source}] {self.exception_type or 'message'}: {self.message[:60]}"
+
+
+class Announcement(models.Model):
+    """A message from the administrator shown on every member's notification page."""
+
+    title = models.CharField(max_length=100)
+    body = models.CharField(max_length=500)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

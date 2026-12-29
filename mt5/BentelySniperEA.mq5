@@ -206,6 +206,13 @@ void OnTradeTransaction(const MqlTradeTransaction &t, const MqlTradeRequest &req
       closedWhy = why == DEAL_REASON_SL ? "Stop or trailing stop hit" : why == DEAL_REASON_TP ? "Take profit hit" : exitReason;
       closedPL += HistoryDealGetDouble(t.deal, DEAL_PROFIT) + HistoryDealGetDouble(t.deal, DEAL_SWAP) + HistoryDealGetDouble(t.deal, DEAL_COMMISSION);
       closedCount++; closedAt = TimeLocal();
+      if(!MQLInfoInteger(MQL_TESTER) && InpToken != "")
+      {
+         string reply;
+         Http("POST", "closes", StringFormat("{\"ticket\":%I64u,\"profit\":%.2f,\"reason\":\"%s\",\"open\":%s}", t.position,
+              HistoryDealGetDouble(t.deal, DEAL_PROFIT) + HistoryDealGetDouble(t.deal, DEAL_SWAP) + HistoryDealGetDouble(t.deal, DEAL_COMMISSION),
+              closedWhy, PositionSelectByTicket(t.position) ? "true" : "false"), reply);
+      }
       return;
    }
    if(HistoryDealGetInteger(t.deal, DEAL_ENTRY) != DEAL_ENTRY_IN) return;

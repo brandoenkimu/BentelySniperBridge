@@ -26,6 +26,13 @@
     <button class="btn btn-gold">Save symbol</button>
   </form>
   {% endif %}
+  {% if tab == "messages" %}
+  <form class="panel add-row" method="post" action="{% url 'core:announce' %}">{% csrf_token %}
+    <input class="form-control" name="title" placeholder="Title" maxlength="100" required aria-label="Title">
+    <input class="form-control" name="body" placeholder="Message to all members" maxlength="500" required aria-label="Message">
+    <button class="btn btn-gold">Publish</button></form>
+  {% for m in page_obj %}<form class="panel add-row" method="post" action="{% url 'core:announce' %}">{% csrf_token %}<div><b>{{ m.title }}</b><div class="why">{{ m.body }}</div></div><button class="btn btn-danger-outline" name="delete" value="{{ m.pk }}">Delete</button></form>{% endfor %}
+  {% endif %}
   {% if tab == "plans" %}
   <form class="panel add-row" method="post" action="{% url 'core:plan_assign' %}">{% csrf_token %}
     <select class="form-select" name="user" required aria-label="Member"><option value="">Choose member</option><option value="all">All active members</option>{% for m in members %}<option value="{{ m.pk }}">{{ m.username }}</option>{% endfor %}</select>
@@ -42,13 +49,13 @@
     <button class="btn btn-ghost">Save</button></form>
   {% empty %}<p>No plans yet.</p>{% endfor %}
   {% endif %}
-  <div class="panel table-wrap" {% if tab == "plans" %}hidden{% endif %}><table class="table table-dark table-hover mb-0">
+  <div class="panel table-wrap" {% if tab == "plans" or tab == "messages" %}hidden{% endif %}><table class="table table-dark table-hover mb-0">
     {% if tab == "trades" or tab == "overview" %}
-    <thead><tr><th>Time (UTC)</th><th>Member</th><th>Order</th><th>Entry / stop</th><th>Mode</th><th>Why it was taken</th></tr></thead><tbody>
+    <thead><tr><th>Time (UTC)</th><th>Member</th><th>Order</th><th>Entry / stop</th><th>Mode</th><th>Result</th><th>Why it was taken</th></tr></thead><tbody>
     {% for r in page_obj %}<tr><td>{{ r.created_at|date:"d M H:i" }}</td><td>{{ r.account.user.username|default:"-" }}</td>
       <td><span class="side {{ r.side }}">{{ r.side|upper }}</span> {{ r.volume }} {{ r.symbol }}</td><td>{{ r.entry_price }} / {{ r.stop_loss }}</td>
-      <td>{{ r.mode }}</td><td class="why">{{ r.reason|default:"Not recorded" }}</td></tr>
-    {% empty %}<tr><td colspan="6">No trades yet.</td></tr>{% endfor %}</tbody>
+      <td>{{ r.mode }}</td><td>{% if r.closed_at %}<b class="{% if r.profit >= 0 %}up{% else %}down{% endif %}">{{ r.profit|floatformat:2 }}</b>{% else %}Open{% endif %}</td><td class="why">{{ r.reason|default:"Not recorded" }}</td></tr>
+    {% empty %}<tr><td colspan="7">No trades yet.</td></tr>{% endfor %}</tbody>
     {% elif tab == "signals" %}
     <thead><tr><th>Time (UTC)</th><th>Symbol</th><th>Signal</th><th>P(up)</th><th>Reason</th></tr></thead><tbody>
     {% for r in page_obj %}<tr><td>{{ r.created_at|date:"d M H:i" }}</td><td>{{ r.symbol }} {{ r.timeframe }}</td>

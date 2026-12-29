@@ -145,6 +145,9 @@ class Trade(models.Model):
     mode = models.CharField(max_length=10, default="demo")
     signal = models.ForeignKey(Signal, null=True, blank=True, on_delete=models.SET_NULL)
     reason = models.CharField(max_length=400, blank=True, default="")
+    profit = models.FloatField(null=True, blank=True)  # net of swap and commission, in account currency
+    closed_at = models.DateTimeField(null=True, blank=True)
+    close_reason = models.CharField(max_length=80, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
