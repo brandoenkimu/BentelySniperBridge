@@ -9,6 +9,7 @@
 <section class="section"><div class="container">
   {% if not payments_enabled and not crypto_enabled %}<div class="info-banner mb-4">Online payments are being set up. Contact an administrator to activate a plan in the meantime.</div>{% endif %}
   {% if missing and user.is_authenticated and user.is_admin_role %}<div class="info-banner mb-4">Admin only. This deployment has no value for: <b>{{ missing|join:", " }}</b>. Add them in Vercel for Production, then redeploy.</div>{% endif %}
+  {% if not crypto_enabled and user.is_authenticated and user.is_admin_role %}<div class="info-banner mb-4">Admin only. USDT payments need <b>USDT_TRC20_ADDRESS</b> in Vercel, then a redeploy.</div>{% endif %}
   <div class="plan-grid">
     {% for item in plans %}{% with plan=item.plan %}
     <div class="plan-card {% if plan.role == 'vip' %}featured{% endif %} fx-up d{{ forloop.counter }}">
@@ -29,8 +30,8 @@
           {% else %}<a class="btn btn-gold w-100" href="{% url 'core:contact' %}">Contact us to subscribe</a>{% endif %}
         </form>
         {% endif %}
-        {% if crypto_enabled %}<form method="post" action="{% url 'billing:crypto_checkout' plan.code %}" class="mt-2">{% csrf_token %}
-          <button class="btn btn-ghost w-100" type="submit">Pay with USDT (TRC20)</button></form>{% endif %}
+        <form method="post" action="{% url 'billing:crypto_checkout' plan.code %}" class="mt-2">{% csrf_token %}
+          <button class="btn btn-ghost w-100" type="submit">Pay with USDT (Binance or any wallet)</button></form>
       {% endif %}
     </div>
     {% endwith %}{% endfor %}
@@ -40,6 +41,12 @@
     <div class="step-card reveal"><span>1</span><h5>Enter your number</h5><p>Use the Safaricom number that has M-Pesa. Nothing is charged yet.</p></div>
     <div class="step-card reveal d1"><span>2</span><h5>Approve on your phone</h5><p>A prompt appears. Enter your M-Pesa PIN. We never see your PIN.</p></div>
     <div class="step-card reveal d2"><span>3</span><h5>It switches on</h5><p>Your plan, models and Telegram alerts activate in seconds, and the receipt is saved on your billing page.</p></div>
+  </div>
+  <h5 class="mt-4">Paying with USDT</h5>
+  <div class="steps-grid">
+    <div class="step-card"><span>1</span><h5>Get your order</h5><p>Press Pay with USDT. You get an exact amount and a wallet address.</p></div>
+    <div class="step-card"><span>2</span><h5>Send from Binance</h5><p>Withdraw USDT on the TRC20 (Tron) network. The amount received must match exactly; fees come on top.</p></div>
+    <div class="step-card"><span>3</span><h5>It switches on</h5><p>Keep the order page open. Your plan activates after the transfer is confirmed.</p></div>
   </div>
   <p class="small text-secondary mt-4">Prices are set by the administrator. Plans are for access to software tools and research data, not investment advice. Backtests and demo results are simulated.</p>
 </div></section>

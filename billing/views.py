@@ -148,7 +148,7 @@ def mpesa_callback(request, secret):
 def crypto_checkout(request, code):
     plan = get_object_or_404(Plan, code=code, is_active=True)
     if not crypto.is_configured():
-        messages.error(request, "Crypto payments are not switched on yet.")
+        messages.error(request, "USDT payments are not available yet. Please use M-Pesa or contact us.")
         return redirect("billing:pricing")
     return redirect("billing:crypto_pay", pk=crypto.new_order(request.user, plan).pk)
 
