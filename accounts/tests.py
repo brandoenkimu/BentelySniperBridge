@@ -26,7 +26,7 @@ class RegistrationTests(TestCase):
                 "email": "trader2@example.com",
                 "password1": "Str0ng-pass-123",
                 "password2": "Str0ng-pass-123",
-                "accepted_terms": "on",
+                "country": "KE", "phone": "0712345678", "accepted_terms": "on",
             },
         )
         self.assertRedirects(response, reverse("core:dashboard"))

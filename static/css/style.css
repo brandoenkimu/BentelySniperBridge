@@ -438,3 +438,5 @@ footer{background:var(--bg)}
 .bars i{width:100%;min-height:2px;border-radius:6px 6px 0 0;background:var(--grad);animation:grow .7s ease-out}.bars small{color:var(--muted)}
 @keyframes grow{from{height:0}}
 .live-pill{display:inline-block;padding:.2rem .8rem;border-radius:99px;border:1px solid var(--line);font-size:.75rem;margin-bottom:.8rem}.live-pill.on{border-color:var(--red);color:var(--red)}
+.form-control.dark,.form-control.dark::placeholder{color:#cfd6e6}
+.auth-select{background:transparent;color:inherit;width:100%}.auth-select option{color:#111;background:#fff}

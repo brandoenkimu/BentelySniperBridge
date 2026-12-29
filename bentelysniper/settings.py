@@ -137,6 +137,11 @@ NEWS_FEEDS = [u.strip() for u in os.environ.get("NEWS_FEEDS", "https://www.feder
               "https://www.federalreserve.gov/feeds/speeches.xml,https://www.ecb.europa.eu/rss/press.html,"
               "https://www.bankofengland.co.uk/rss/news,https://www.fxstreet.com/rss/news").split(",") if u.strip()]
 
+# Crypto payments: USDT on Tron (TRC20) to your own wallet
+USDT_TRC20_ADDRESS = os.environ.get("USDT_TRC20_ADDRESS", "").strip()
+USDT_KES_RATE = os.environ.get("USDT_KES_RATE", "130")
+TRONGRID_API_KEY = os.environ.get("TRONGRID_API_KEY", "")
+
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True

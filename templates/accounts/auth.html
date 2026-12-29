@@ -30,12 +30,17 @@
           {% endif %}
 
           {% for field in register_form %}
-            {% if field.name != "accepted_terms" %}
+            {% if field.name == "country" %}
+            <div class="auth-field"><select name="country" id="{{ field.id_for_label }}" class="auth-input auth-select" aria-label="Country">
+              {% for code, label in field.field.choices %}<option value="{{ code }}" {% if code == field.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select><span class="field-line"></span></div>
+            {% elif field.name != "accepted_terms" %}
             <div class="auth-field {% if field.errors %}has-error{% endif %}">
               {{ field }}
               <label for="{{ field.id_for_label }}">{{ field.label }}</label>
               <span class="field-icon">
                 {% if field.name == "email" %}<i class="bi bi-envelope"></i>
+                {% elif field.name == "phone" %}<i class="bi bi-phone"></i>
                 {% elif field.name == "username" %}<i class="bi bi-person-circle"></i>
                 {% else %}<i class="bi bi-lock"></i>{% endif %}
               </span>

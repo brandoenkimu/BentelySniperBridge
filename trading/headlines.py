@@ -64,14 +64,14 @@ def impact(title):
 
 
 def for_symbol(symbol, limit=5):
-    """Headlines from the last 24h that mention this symbol's currencies: (impact, minutes old, text)."""
+    """Headlines from the last 24h that mention this symbol's currencies: (impact, seconds old, text)."""
     words = [w for code in (symbol[:3].upper(), symbol[3:6].upper()) for w in CURRENCY_WORDS.get(code, ())]
     now = timezone.now()
     rows = []
     for when, title, source in latest():
-        age = max(0, int((now - when).total_seconds() // 60))
-        if age <= 1440 and _has(title, words):
+        age = max(0, int((now - when).total_seconds()))
+        if age <= 86400 and _has(title, words):
             rows.append((impact(title), age, f"{source}: {title}" if source else title))
     # fresh high and medium items first, then by age
-    rows.sort(key=lambda r: ({"H": 0, "M": 1, "L": 2}[r[0]] if r[1] <= 240 else 3, r[1]))
+    rows.sort(key=lambda r: ({"H": 0, "M": 1, "L": 2}[r[0]] if r[1] <= 14400 else 3, r[1]))
     return rows[:limit]

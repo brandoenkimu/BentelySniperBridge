@@ -9,7 +9,7 @@
   <div class="row g-4">
     <div class="col-lg-5"><div class="panel p-4 fx-up d1"><h5>Active plans</h5>
       {% for s in subscriptions %}<div class="conn"><span class="dot dot-online"></span><span class="conn-main"><b>{{ s.plan.name }}</b><small>from {{ s.starts_at|date:"d M Y" }}, source {{ s.source }}</small></span><span class="conn-val">until {{ s.expires_at|date:"d M Y" }}</span></div>
-      {% empty %}<div class="empty"><i class="bi bi-credit-card"></i><p>You are on the free Starter level.</p></div>{% endfor %}
+      {% empty %}<div class="empty"><i class="bi bi-credit-card"></i><p>You are on the free level.</p></div>{% endfor %}
     </div></div>
     <div class="col-lg-7"><div class="panel p-4 fx-up d2"><h5>Payments</h5>
       {% if payments %}<div class="table-responsive"><table class="table table-dark brand-table mb-0"><thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>
@@ -19,4 +19,7 @@
     </div></div>
   </div>
 </div></section>
+{% if crypto_orders %}<div class="container mb-5"><div class="panel p-3"><h5>USDT payments</h5>
+  {% for o in crypto_orders %}<div class="d-flex justify-content-between py-1"><a href="{% url 'billing:crypto_pay' o.pk %}">{{ o.plan.name }} · {{ o.amount }} USDT</a><span>{{ o.status|title }}</span></div>{% endfor %}
+</div></div>{% endif %}
 {% endblock %}

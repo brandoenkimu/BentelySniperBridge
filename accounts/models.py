@@ -14,7 +14,7 @@ class User(AbstractUser):
         VVIP = "vvip", "VVIP"
         VIP = "vip", "VIP"
         REGULAR = "regular", "Regular"
-        STARTER = "starter", "Starter"
+        STARTER = "starter", "Free"
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STARTER)
     accepted_terms = models.BooleanField(default=False)

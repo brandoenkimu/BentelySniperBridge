@@ -13,8 +13,8 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import ROLE_RANK, user_rank
 from core.errors import record_error
 
-from . import mpesa
-from .models import Payment, Plan, active_subscriptions
+from . import crypto, mpesa
+from .models import CryptoOrder, Payment, Plan, active_subscriptions
 from .services import apply_result, callback_url
 
 STATUS_TEXT = {
@@ -32,13 +32,17 @@ def payments_enabled():
 def pricing(request):
     rank = user_rank(request.user) if request.user.is_authenticated else 0
     plans = [dict(plan=p, owned=rank >= ROLE_RANK[p.role]) for p in Plan.objects.filter(is_active=True)]
-    return render(request, "billing/pricing.html", {"plans": plans, "payments_enabled": payments_enabled()})
+    return render(request, "billing/pricing.html", {"plans": plans, "payments_enabled": payments_enabled(),
+                                                    "crypto_enabled": crypto.is_configured(),
+                                                    "mpesa_number": not request.user.is_authenticated or not request.user.phone
+                                                    or request.user.phone.startswith("254")})
 
 
 @login_required
 def billing_home(request):
     return render(request, "billing/billing.html", {
         "subscriptions": active_subscriptions(request.user),
+        "crypto_orders": CryptoOrder.objects.filter(user=request.user).select_related("plan")[:10],
         "payments": Payment.objects.filter(user=request.user).select_related("plan")[:20],
     })
 
@@ -51,7 +55,7 @@ def checkout(request, code):
         messages.error(request, "Payments are not switched on yet. Please contact an administrator.")
         return redirect("billing:pricing")
     try:
-        phone = mpesa.normalize_msisdn(request.POST.get("phone") or request.user.phone)
+        phone = mpesa.normalize_msisdn(request.user.phone or request.POST.get("phone"))
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("billing:pricing")
@@ -130,3 +134,26 @@ def mpesa_callback(request, secret):
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         record_error("payment", f"Unreadable M-Pesa callback: {exc}")
     return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})  # always acknowledge
+
+
+@login_required
+@require_POST
+def crypto_checkout(request, code):
+    plan = get_object_or_404(Plan, code=code, is_active=True)
+    if not crypto.is_configured():
+        messages.error(request, "Crypto payments are not switched on yet.")
+        return redirect("billing:pricing")
+    return redirect("billing:crypto_pay", pk=crypto.new_order(request.user, plan).pk)
+
+
+@login_required
+def crypto_pay(request, pk):
+    order = get_object_or_404(CryptoOrder, pk=pk, user=request.user)
+    now = timezone.now()
+    if order.status == "pending" and (not order.checked_at or (now - order.checked_at).total_seconds() > 20):
+        CryptoOrder.objects.filter(pk=order.pk).update(checked_at=now)
+        try:
+            order = crypto.check(order)
+        except Exception as exc:  # noqa: BLE001  (network trouble: the page simply tries again)
+            record_error("payment", f"Crypto check failed: {exc}", request=request)
+    return render(request, "billing/crypto.html", {"order": order})

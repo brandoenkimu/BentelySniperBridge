@@ -42,7 +42,7 @@ class ProfileTests(TestCase):
 
     def test_bad_phone_and_duplicate_email_are_rejected(self):
         User.objects.create_user("bob", email="bob@example.com", password="x")
-        self.assertContains(self.client.post(reverse("core:profile"), self.data(phone="12345")), "Kenyan M-Pesa number")
+        self.assertContains(self.client.post(reverse("core:profile"), self.data(phone="12345")), "phone number")
         self.assertContains(self.client.post(reverse("core:profile"), self.data(email="BOB@example.com")), "Another account already uses this email")
 
     def test_page_shows_each_section(self):

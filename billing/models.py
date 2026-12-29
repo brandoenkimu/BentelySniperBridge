@@ -108,3 +108,23 @@ def grant_subscription(user, plan, payment=None, source="mpesa"):
     )
     user.__dict__.pop("_effective_role", None)
     return sub
+
+
+class CryptoOrder(models.Model):
+    """A USDT payment, matched on chain by its unique amount."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="crypto_orders")
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=4)
+    address = models.CharField(max_length=64)
+    status = models.CharField(max_length=8, default="pending")  # pending, paid or expired
+    txid = models.CharField(max_length=80, null=True, blank=True, unique=True)
+    from_address = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["amount"], condition=models.Q(status="pending"),
+                                               name="one_pending_order_per_amount")]

@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 
 # Higher number = more access.
 ROLE_RANK = {"starter": 1, "regular": 2, "vip": 3, "vvip": 4, "admin": 5}
-ROLE_LABELS = {"starter": "Starter", "regular": "Regular", "vip": "VIP", "vvip": "VVIP", "admin": "Admin"}
+ROLE_LABELS = {"starter": "Free", "regular": "Regular", "vip": "VIP", "vvip": "VVIP", "admin": "Admin"}
 # How many demo broker accounts each level may register.
 ACCOUNT_LIMITS = {"starter": 1, "regular": 2, "vip": 5, "vvip": 10, "admin": 50}
 

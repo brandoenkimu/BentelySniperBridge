@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Pay with USDT{% endblock %}
+{% block content %}
+{% if order.status == "pending" %}<meta http-equiv="refresh" content="30">{% endif %}
+<div class="container section" style="max-width:640px"><div class="panel p-4">
+  <h1 class="h3">{{ order.plan.name }} plan</h1>
+  {% if order.status == "paid" %}
+    <p>Payment received. Your plan is active.</p><p class="small text-secondary text-break">Transaction: {{ order.txid }}</p>
+  {% elif order.status == "expired" %}<p>This order expired. Start a new one from the pricing page.</p>
+  {% else %}
+    <p>Send <b>exactly</b></p><p class="h2 gold">{{ order.amount }} USDT</p>
+    <p>on the <b>Tron (TRC20)</b> network to</p><p class="text-break"><code>{{ order.address }}</code></p>
+    <p class="small text-secondary">The amount identifies your order, so the wallet must receive all of it (add any exchange withdrawal fee on top). Another network or coin will be lost. The order lasts 24 hours. This page checks every 30 seconds.</p>
+    <a class="btn btn-gold" href="">Check now</a>
+  {% endif %}
+  <a class="btn btn-ghost ms-2" href="{% url 'billing:home' %}">Billing</a>
+</div></div>
+{% endblock %}

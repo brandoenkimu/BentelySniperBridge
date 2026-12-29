@@ -259,7 +259,7 @@ def ea_feed(request, account, body):
     signal = warehouse.signals_for(account.user).filter(symbol=symbol, **tf_filter).order_by("-created_at").first()
     watched = WatchedSymbol.objects.filter(symbol=symbol, enabled=True, **tf_filter).first()
     news = headlines.for_symbol(symbol)
-    risk = any(level == "H" and age <= 30 for level, age, _ in news)
+    risk = any(level == "H" and age <= 1800 for level, age, _ in news)
     headline = news[0][2] if news else "none"
     lines = {
         "signal": signal.direction if signal else "none",

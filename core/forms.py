@@ -1,3 +1,4 @@
+from accounts import phones
 import re
 
 from django import forms
@@ -36,7 +37,7 @@ TIMEZONES = [(z, z) for z in ("Africa/Nairobi", "Africa/Kampala", "Africa/Dar_es
 class ProfileForm(forms.ModelForm):
     country = forms.ChoiceField(choices=COUNTRIES, required=False)
     timezone = forms.ChoiceField(choices=TIMEZONES)
-    phone = forms.CharField(required=False, label="M-Pesa phone number", help_text="Used to send the payment prompt. For example 0712345678.")
+    phone = forms.CharField(required=False, label="Phone number", help_text="Used to send the payment prompt. For example +254712345678.")
 
     class Meta:
         model = User
@@ -53,13 +54,12 @@ class ProfileForm(forms.ModelForm):
             self.fields[name].widget.attrs["class"] = "form-check-input"
 
     def clean_phone(self):
-        from billing.mpesa import normalize_msisdn
-
         value = self.cleaned_data["phone"].strip()
         if not value:
             return ""
         try:
-            return normalize_msisdn(value)
+            return phones.normalize(value if value.startswith(("+", "0")) else "+" + value,
+                                    self.data.get("country") or "KE")
         except ValueError as exc:
             raise forms.ValidationError(str(exc))
 
