@@ -60,7 +60,7 @@ def checkout(request, code):
         messages.error(request, str(exc))
         return redirect("billing:pricing")
     recent = Payment.objects.filter(user=request.user, plan=plan, status=Payment.Status.PENDING,
-                                    created_at__gte=timezone.now() - timezone.timedelta(minutes=2)).first()
+                                    created_at__gte=timezone.now() - timezone.timedelta(seconds=10)).first()
     if recent:  # a prompt is already on the phone: do not send a second one
         return redirect("billing:pay", pk=recent.pk)
     payment = Payment.objects.create(user=request.user, plan=plan, amount=plan.price_kes, phone=phone)

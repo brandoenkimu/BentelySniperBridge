@@ -16,8 +16,10 @@ from .models import User
 
 
 def auth_view(request, mode="login"):
+    if request.GET.get("plan"):  # came from a plan button: go on to payment afterwards
+        request.session["post_login_next"] = reverse("billing:pricing")
     if request.user.is_authenticated:
-        return redirect("core:dashboard")
+        return redirect("billing:pricing" if request.GET.get("plan") else "core:dashboard")
 
     login_form = style_fields(AuthenticationForm(request))
     register_form = style_fields(RegisterForm())
@@ -27,14 +29,14 @@ def auth_view(request, mode="login"):
             login_form = style_fields(AuthenticationForm(request, data=request.POST))
             if login_form.is_valid():
                 login(request, login_form.get_user())
-                return redirect("core:dashboard")
+                return redirect(request.session.pop("post_login_next", None) or "core:dashboard")
         else:
             register_form = style_fields(RegisterForm(request.POST))
             if register_form.is_valid():
                 user = register_form.save()
                 login(request, user)
                 messages.success(request, "Welcome! Your account is ready.")
-                return redirect("core:dashboard")
+                return redirect(request.session.pop("post_login_next", None) or "core:dashboard")
 
     return render(
         request,

@@ -16,7 +16,7 @@
       <div class="plan-price"><span>KES</span><strong>{{ plan.price_kes }}</strong><em>/ {{ plan.duration_days }} days</em></div>
       <ul class="plan-feat">{% for f in plan.feature_list %}<li>{{ f }}</li>{% endfor %}</ul>
       {% if not user.is_authenticated %}
-        <a class="btn btn-gold w-100" href="{% url 'accounts:register' %}">Sign up to subscribe</a>
+        <a class="btn btn-gold w-100" href="{% url 'accounts:register' %}?plan=1">Sign up to subscribe</a>
       {% elif item.owned %}
         <span class="btn btn-ghost disabled w-100"><i class="bi bi-check2-circle"></i> You have this level</span>
       {% else %}
@@ -24,7 +24,8 @@
         <form method="post" action="{% url 'billing:checkout' plan.code %}">{% csrf_token %}
           {% if user.phone %}<p class="small text-secondary mb-2">M-Pesa prompt goes to +{{ user.phone }} (<a href="{% url 'core:profile' %}">change</a>)</p>
           {% else %}<input name="phone" class="form-control dark mb-2" placeholder="0712345678" aria-label="M-Pesa number" inputmode="tel" required>{% endif %}
-          <button class="btn btn-gold w-100" type="submit" {% if not payments_enabled %}disabled{% endif %}><i class="bi bi-phone"></i> Pay KES {{ plan.price_kes }} with M-Pesa</button>
+          {% if payments_enabled %}<button class="btn btn-gold w-100" type="submit"><i class="bi bi-phone"></i> Pay KES {{ plan.price_kes }} with M-Pesa</button>
+          {% else %}<a class="btn btn-gold w-100" href="{% url 'core:contact' %}">Contact us to subscribe</a>{% endif %}
         </form>
         {% endif %}
         {% if crypto_enabled %}<form method="post" action="{% url 'billing:crypto_checkout' plan.code %}" class="mt-2">{% csrf_token %}
