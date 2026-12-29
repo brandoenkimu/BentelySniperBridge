@@ -240,12 +240,13 @@ def ea_feed(request, account, body):
     symbol = str(request.GET.get("symbol", ""))
     if not SYMBOL_RE.match(symbol):
         raise ApiError("invalid 'symbol'")
+    tf_filter = {"timeframe": request.GET["tf"]} if request.GET.get("tf") else {}
     if account.user.is_admin_role:  # an admin's new chart symbol is added to the watch list once
         tf = str(request.GET.get("tf", "M1"))
-        if not WatchedSymbol.objects.filter(symbol=symbol).exists():
-            WatchedSymbol.objects.create(symbol=symbol, timeframe=tf if tf in ("M1", "M5", "M15", "M30", "H1") else "M1", enabled=True)
-    signal = warehouse.signals_for(account.user).filter(symbol=symbol).order_by("-created_at").first()
-    watched = WatchedSymbol.objects.filter(symbol=symbol, enabled=True).first()
+        if not WatchedSymbol.objects.filter(symbol=symbol, timeframe=tf).exists():
+            WatchedSymbol.objects.create(symbol=symbol, timeframe=tf if tf in ("M1", "M5", "M15", "M30", "H1", "H4", "D1") else "M1", enabled=True)
+    signal = warehouse.signals_for(account.user).filter(symbol=symbol, **tf_filter).order_by("-created_at").first()
+    watched = WatchedSymbol.objects.filter(symbol=symbol, enabled=True, **tf_filter).first()
     news = headlines.for_symbol(symbol)
     risk = any(level == "H" and age <= 30 for level, age, _ in news)
     headline = news[0][2] if news else "none"

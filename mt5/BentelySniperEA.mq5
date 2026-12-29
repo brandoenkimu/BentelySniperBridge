@@ -15,16 +15,17 @@ input double InpRiskBig      = 0.25;    // Risk % per entry, big accounts
 input double InpBigEquity    = 10000;   // "Big account" starts at this equity
 input double InpMaxLot       = 5.0;     // Hard lot cap
 
-input group "Entry"
-input ENUM_TIMEFRAMES InpTF      = PERIOD_M1;
-input ENUM_TIMEFRAMES InpTrendTF = PERIOD_M5;
-
-input group "Exits (multiples of ATR)"
-input double InpSL_ATR       = 1.5;
-input double InpTP_ATR       = 3.0;
+input group "Mode is set by the chart: M1-M5 scalping, M15-H1 intraday, H4+ swing"
 input double InpBE_ATR       = 1.0;     // Move stop to entry after this profit
 input double InpTrailStart   = 1.5;
 input double InpTrail_ATR    = 1.0;
+
+input group "Scaling and basket exit (hedging accounts)"
+input double InpSmallEquity  = 1000;    // Below: 1 entry per signal. Below big: 2. Above: 3
+input double InpAddStepATR   = 1.2;     // Price must move this far past the last entry
+input double InpAddFactor    = 0.5;     // Add size compared with a normal entry
+input double InpBasketStart  = 0.5;     // Basket trail starts at this profit (% of equity)
+input double InpBasketGive   = 30;      // Close all if this % of peak basket profit is lost
 
 input group "Sniper entries, profit locking and exits"
 input int    InpSweepBars    = 12;      // Bars used to find liquidity sweeps and breakouts
@@ -34,14 +35,9 @@ input double InpPartialAt    = 1.0;     // ATR profit for partial close (hedging
 input double InpPartialPct   = 50;      // Percent of the position to bank (0 = off)
 input double InpExitRSI      = 85;      // Take profit when RSI is this stretched
 
-input group "Adding to winners (hedging accounts)"
-input int    InpMaxAdds      = 2;
-input double InpAddStepATR   = 1.2;     // Price must move this far past the last entry
-input double InpAddFactor    = 0.5;     // Add size compared with a normal entry
 
 input group "Intraday scalping"
 input bool   InpFollowSignal = true;    // Also enter on a fresh website model signal
-input int    InpMaxHoldMin   = 120;     // Close a trade after this many minutes
 input int    InpCloseHour    = 22;      // Server hour: close everything, no new entries
 input int    InpMaxPerDay    = 20;      // Max entries per day on this chart
 
@@ -59,6 +55,11 @@ input bool   InpHeadlineBlock = true;    // Pause entries on a risky central ban
 input int    InpPanelY        = 75;      // Panel distance from top (below one-click buttons)
 
 #define P "BSB_"
+ENUM_TIMEFRAMES gTF, gTrend;
+double gSL, gTP;
+int gHold;              // minutes, 0 = no limit
+long gMagic;
+string gModeName;
 string entryReason = "";
 string siteSignal = "none", siteModel = "n/a", headline = "none", pUp = "0", siteState = "not connected";
 int siteAge = 9999; bool siteRisk = false;
@@ -79,16 +80,30 @@ string GV(string k) { return P + (string)AccountInfoInteger(ACCOUNT_LOGIN) + "_"
 bool IsDemo() { return AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO; }
 bool Halted() { return GlobalVariableGet(GV("halt")) > 0; }
 
+void SetMode()
+{
+   gTF = (ENUM_TIMEFRAMES)_Period;
+   int m = PeriodSeconds(gTF) / 60;
+   gMagic = InpMagic + m;                // each chart timeframe manages its own trades
+   gTrend = m <= 1 ? PERIOD_M5 : m <= 5 ? PERIOD_M15 : m <= 15 ? PERIOD_H1 : m <= 60 ? PERIOD_H4 : PERIOD_D1;
+   if(m <= 5)       { gModeName = "SCALP";    gSL = 1.5; gTP = 3.0; gHold = 60; }
+   else if(m <= 60) { gModeName = "INTRADAY"; gSL = 1.8; gTP = 4.0; gHold = 480; }
+   else             { gModeName = "SWING";    gSL = 2.0; gTP = 5.0; gHold = 0; }
+}
+
+bool Ours(long magic) { return magic >= InpMagic && magic < InpMagic + 100000; }
+
 int OnInit()
 {
-   hFast = iMA(_Symbol, InpTrendTF, 50, 0, MODE_EMA, PRICE_CLOSE);
-   hSlow = iMA(_Symbol, InpTrendTF, 200, 0, MODE_EMA, PRICE_CLOSE);
-   hPull = iMA(_Symbol, InpTF, 20, 0, MODE_EMA, PRICE_CLOSE);
-   hRsi  = iRSI(_Symbol, InpTF, 7, PRICE_CLOSE);
-   hAtr  = iATR(_Symbol, InpTF, 14);
+   SetMode();
+   hFast = iMA(_Symbol, gTrend, 50, 0, MODE_EMA, PRICE_CLOSE);
+   hSlow = iMA(_Symbol, gTrend, 200, 0, MODE_EMA, PRICE_CLOSE);
+   hPull = iMA(_Symbol, gTF, 20, 0, MODE_EMA, PRICE_CLOSE);
+   hRsi  = iRSI(_Symbol, gTF, 7, PRICE_CLOSE);
+   hAtr  = iATR(_Symbol, gTF, 14);
    if(hFast == INVALID_HANDLE || hSlow == INVALID_HANDLE || hPull == INVALID_HANDLE ||
       hRsi == INVALID_HANDLE || hAtr == INVALID_HANDLE) return INIT_FAILED;
-   trade.SetExpertMagicNumber(InpMagic);
+   trade.SetExpertMagicNumber(gMagic);
    trade.SetTypeFillingBySymbol(_Symbol);
    trade.SetDeviationInPoints(20);
    ChartSetInteger(0, CHART_EVENT_MOUSE_WHEEL, true);
@@ -126,7 +141,7 @@ void SyncSite()
    siteTried = TimeLocal();
    if(InpToken == "") { siteState = "add your token"; return; }
    string r;
-   int code = Http("GET", "ea/feed?symbol=" + _Symbol + "&tf=" + StringSubstr(EnumToString(InpTF), 7), "", r);
+   int code = Http("GET", "ea/feed?symbol=" + _Symbol + "&tf=" + StringSubstr(EnumToString(gTF), 7), "", r);
    if(code == 402) { siteState = "no active plan"; siteOk = 0; return; }
    if(code == 401) { siteState = "bad token"; siteOk = 0; return; }
    if(code != 200) { siteState = code == -1 ? "allow URL in options" : "error " + (string)code; return; }
@@ -144,7 +159,7 @@ void SyncSite()
 void OnTradeTransaction(const MqlTradeTransaction &t, const MqlTradeRequest &req, const MqlTradeResult &res)
 {
    if(t.type != TRADE_TRANSACTION_DEAL_ADD || MQLInfoInteger(MQL_TESTER) || InpToken == "" || !HistoryDealSelect(t.deal)) return;
-   if(HistoryDealGetInteger(t.deal, DEAL_MAGIC) != InpMagic || HistoryDealGetString(t.deal, DEAL_SYMBOL) != _Symbol ||
+   if(HistoryDealGetInteger(t.deal, DEAL_MAGIC) != gMagic || HistoryDealGetString(t.deal, DEAL_SYMBOL) != _Symbol ||
       HistoryDealGetInteger(t.deal, DEAL_ENTRY) != DEAL_ENTRY_IN) return;
    string r, side = HistoryDealGetInteger(t.deal, DEAL_TYPE) == DEAL_TYPE_BUY ? "buy" : "sell";
    double sl = PositionSelectByTicket(t.position) ? PositionGetDouble(POSITION_SL) : 0;
@@ -165,7 +180,7 @@ void Stats()
    for(int i = HistoryDealsTotal() - 1; i >= 0; i--)
    {
       ulong d = HistoryDealGetTicket(i);
-      if(HistoryDealGetInteger(d, DEAL_MAGIC) != InpMagic || HistoryDealGetInteger(d, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue;
+      if(HistoryDealGetInteger(d, DEAL_MAGIC) != gMagic || HistoryDealGetInteger(d, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue;
       double p = HistoryDealGetDouble(d, DEAL_PROFIT) + HistoryDealGetDouble(d, DEAL_SWAP) + HistoryDealGetDouble(d, DEAL_COMMISSION);
       for(int k = 0; k < 3; k++)
          if(HistoryDealGetInteger(d, DEAL_TIME) >= since[k]) { n[k]++; pl[k] += p; if(p > 0) w[k]++; }
@@ -181,8 +196,9 @@ void OnTick()
    if(atr <= 0) return;
    ManageStops(atr);                    // always protect open trades, even when paused
    TimeExits();
+   ManageBasket();
 
-   datetime bar = iTime(_Symbol, InpTF, 0);
+   datetime bar = iTime(_Symbol, gTF, 0);
    if(bar == lastBar) return;
    lastBar = bar;
    CheckNews();
@@ -193,7 +209,7 @@ void OnTick()
    MqlDateTime now;
    TimeToStruct(TimeTradeServer(), now);
    if(entryDay != now.day_of_year) { entryDay = now.day_of_year; dayEntries = 0; }
-   if(now.hour >= InpCloseHour)   { gStatus = "Day finished"; return; }
+   if(gHold > 0 && now.hour >= InpCloseHour) { gStatus = "Day finished"; return; }
    if(dayEntries >= InpMaxPerDay) { gStatus = "Daily entry limit reached"; return; }
    bool tester = (bool)MQLInfoInteger(MQL_TESTER);
    if(!tester && (siteOk == 0 || TimeLocal() - siteOk > 600)) { gStatus = "Subscription: " + siteState; return; }
@@ -203,12 +219,12 @@ void OnTick()
                                   { gStatus = "Spread too wide"; return; }
 
    int dir = (newsState == 2) ? NewsSignal() : TrendSignal();
-   if(dir == 0 && newsState == 0 && InpFollowSignal && siteAge <= 10)
+   if(dir == 0 && newsState == 0 && InpFollowSignal && siteAge <= 2 * PeriodSeconds(gTF) / 60)
       dir = siteSignal == "buy" ? 1 : siteSignal == "sell" ? -1 : 0;
    entryReason = newsState == 2 ? "EA: news surprise breakout" : "EA: trend pullback";
    if(newsState == 0 && TrendSignal() == 0) entryReason = "EA: followed website signal";
    gStatus = "Watching";
-   if(InpUseSignal && siteAge <= 30 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy")))
+   if(InpUseSignal && siteAge <= 3 * PeriodSeconds(gTF) / 60 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy")))
       { gStatus = "Website signal disagrees"; return; }
    if(dir != 0) Enter(dir, atr);
 }
@@ -223,7 +239,7 @@ double Val(int handle, int shift)
 int TrendSignal()
 {
    double f = Val(hFast, 1), s = Val(hSlow, 1), ema = Val(hPull, 1);
-   double r1 = Val(hRsi, 1), r2 = Val(hRsi, 2), close = iClose(_Symbol, InpTF, 1);
+   double r1 = Val(hRsi, 1), r2 = Val(hRsi, 2), close = iClose(_Symbol, gTF, 1);
    if(f <= 0 || s <= 0 || r1 <= 0 || r2 <= 0) return 0;
    int sniper = SniperSignal();
    if(sniper != 0 && sniper == (f > s ? 1 : -1)) return sniper;   // only with the trend
@@ -235,11 +251,11 @@ int TrendSignal()
 // Liquidity sweep (stop hunt that closes back inside) or a strong breakout
 int SniperSignal()
 {
-   double o = iOpen(_Symbol, InpTF, 1), c = iClose(_Symbol, InpTF, 1), atr = Val(hAtr, 1);
-   double hi = iHigh(_Symbol, InpTF, iHighest(_Symbol, InpTF, MODE_HIGH, InpSweepBars, 2));
-   double lo = iLow(_Symbol, InpTF, iLowest(_Symbol, InpTF, MODE_LOW, InpSweepBars, 2));
-   if(iLow(_Symbol, InpTF, 1) < lo && c > lo && c > o) return 1;
-   if(iHigh(_Symbol, InpTF, 1) > hi && c < hi && c < o) return -1;
+   double o = iOpen(_Symbol, gTF, 1), c = iClose(_Symbol, gTF, 1), atr = Val(hAtr, 1);
+   double hi = iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, InpSweepBars, 2));
+   double lo = iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, InpSweepBars, 2));
+   if(iLow(_Symbol, gTF, 1) < lo && c > lo && c > o) return 1;
+   if(iHigh(_Symbol, gTF, 1) > hi && c < hi && c < o) return -1;
    if(c > hi && c - o > atr * 0.8) return 1;
    if(c < lo && o - c > atr * 0.8) return -1;
    return 0;
@@ -248,9 +264,9 @@ int SniperSignal()
 // After a release: the last candle must agree with the surprise
 int NewsSignal()
 {
-   double o = iOpen(_Symbol, InpTF, 1), c = iClose(_Symbol, InpTF, 1);
-   if(newsBias > 0 && c > o && c > iHigh(_Symbol, InpTF, 2)) return 1;
-   if(newsBias < 0 && c < o && c < iLow(_Symbol, InpTF, 2)) return -1;
+   double o = iOpen(_Symbol, gTF, 1), c = iClose(_Symbol, gTF, 1);
+   if(newsBias > 0 && c > o && c > iHigh(_Symbol, gTF, 2)) return 1;
+   if(newsBias < 0 && c < o && c < iLow(_Symbol, gTF, 2)) return -1;
    return 0;
 }
 
@@ -336,7 +352,7 @@ void ReadCalendar()
 bool Mine(int i)
 {
    ulong t = PositionGetTicket(i);
-   return t > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetInteger(POSITION_MAGIC) == InpMagic;
+   return t > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetInteger(POSITION_MAGIC) == gMagic;
 }
 
 double Lots(int dir, double price, double sl, double factor)
@@ -369,15 +385,70 @@ void Enter(int dir, double atr)
    if(count > 0)
    {
       if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING) return;
-      if(count > InpMaxAdds || !safe || (price - lastEntry) * dir < atr * InpAddStepATR) return;
+      if(count >= MaxPositions() || !safe || (price - lastEntry) * dir < atr * InpAddStepATR) return;
    }
-   double sl = NormalizeDouble(price - dir * atr * InpSL_ATR, _Digits);
-   double tp = NormalizeDouble(price + dir * atr * InpTP_ATR, _Digits);
-   double lots = Lots(dir, price, sl, count > 0 ? InpAddFactor : 1.0);
+   double sl = NormalizeDouble(price - dir * atr * gSL, _Digits);
+   double tp = NormalizeDouble(price + dir * atr * gTP, _Digits);
+   // Total risk per signal stays the same; bigger accounts split it into more orders
+   int orders = count > 0 ? 1 : BaseEntries();
+   double factor = count > 0 ? InpAddFactor : 1.0;
+   double lots = Lots(dir, price, sl, factor / orders);
+   if(lots <= 0 && orders > 1) { orders = 1; lots = Lots(dir, price, sl, factor); }
    if(lots <= 0) { gStatus = "Account too small for this stop"; return; }
-   bool ok = dir > 0 ? trade.Buy(lots, _Symbol, 0, sl, tp, "BSB") : trade.Sell(lots, _Symbol, 0, sl, tp, "BSB");
-   if(ok) dayEntries++;
-   if(!ok) Print("Order failed: ", trade.ResultRetcodeDescription());
+   for(int k = 0; k < orders; k++)
+   {
+      // later orders take profit further out, leaving runners for the trail
+      double target = NormalizeDouble(price + (tp - price) * (1.0 + 0.5 * k), _Digits);
+      bool ok = dir > 0 ? trade.Buy(lots, _Symbol, 0, sl, target, "BSB") : trade.Sell(lots, _Symbol, 0, sl, target, "BSB");
+      if(!ok) { Print("Order failed: ", trade.ResultRetcodeDescription()); break; }
+      dayEntries++;
+   }
+}
+
+int BaseEntries()
+{
+   if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING) return 1;
+   double eq = AccountInfoDouble(ACCOUNT_EQUITY);
+   return eq < InpSmallEquity ? 1 : eq < InpBigEquity ? 2 : 3;
+}
+
+// Two adds normally, one more after three winning closes in a row
+int MaxPositions()
+{
+   int wins = 0, seen = 0;
+   if(HistorySelect(TimeTradeServer() - 7 * 86400, TimeTradeServer() + 3600))
+      for(int i = HistoryDealsTotal() - 1; i >= 0 && seen < 3; i--)
+      {
+         ulong d = HistoryDealGetTicket(i);
+         if(HistoryDealGetInteger(d, DEAL_MAGIC) != gMagic || HistoryDealGetString(d, DEAL_SYMBOL) != _Symbol ||
+            HistoryDealGetInteger(d, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue;
+         seen++;
+         if(HistoryDealGetDouble(d, DEAL_PROFIT) > 0) wins++;
+      }
+   return BaseEntries() + 2 + (wins == 3 ? 1 : 0);
+}
+
+// Trail the whole group: once every trade is in profit, protect the peak and close all together
+void ManageBasket()
+{
+   int n = 0, dir = 0; bool allGreen = true; double total = 0;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      if(!Mine(i)) continue;
+      double p = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+      dir = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? 1 : -1;
+      n++; total += p;
+      if(p <= 0) allGreen = false;
+   }
+   string key = GV("peak_" + _Symbol + "_" + (string)gMagic);
+   if(n < 2) { GlobalVariableDel(key); return; }
+   double peak = GlobalVariableCheck(key) ? GlobalVariableGet(key) : 0;
+   if(peak == 0 && (!allGreen || total < AccountInfoDouble(ACCOUNT_EQUITY) * InpBasketStart / 100.0)) return;
+   if(total > peak) { peak = total; GlobalVariableSet(key, peak); }
+   bool flipped = siteAge <= 2 * PeriodSeconds(gTF) / 60 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy"));
+   if(total > peak * (1 - InpBasketGive / 100.0) && !(flipped && total > 0)) return;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(Mine(i)) trade.PositionClose(PositionGetInteger(POSITION_TICKET));
 }
 
 void ManageStops(double atr)
@@ -428,7 +499,7 @@ void TimeExits()
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       if(!Mine(i)) continue;
-      if(now.hour >= InpCloseHour || TimeCurrent() - PositionGetInteger(POSITION_TIME) >= InpMaxHoldMin * 60)
+      if(gHold > 0 && (now.hour >= InpCloseHour || TimeCurrent() - PositionGetInteger(POSITION_TIME) >= gHold * 60))
          trade.PositionClose(PositionGetInteger(POSITION_TICKET));
    }
 }
@@ -438,7 +509,7 @@ void CloseAll()
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       ulong t = PositionGetTicket(i);                   // all symbols, this EA only
-      if(t > 0 && PositionGetInteger(POSITION_MAGIC) == InpMagic)
+      if(t > 0 && Ours(PositionGetInteger(POSITION_MAGIC)))
       {
          trade.SetTypeFillingBySymbol(PositionGetString(POSITION_SYMBOL));
          trade.PositionClose(t);
@@ -559,7 +630,7 @@ void Draw()
 
       long mode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
       Section("a", 38, (mode == ACCOUNT_TRADE_MODE_DEMO ? "DEMO" : mode == ACCOUNT_TRADE_MODE_CONTEST ? "CONTEST" : "REAL") +
-              " ACCOUNT  #" + (string)AccountInfoInteger(ACCOUNT_LOGIN));
+              " #" + (string)AccountInfoInteger(ACCOUNT_LOGIN) + "  |  " + gModeName + " " + StringSubstr(EnumToString(gTF), 7));
       Row("bal", 59, "Balance", DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2));
       Row("eq", 76, "Equity", DoubleToString(eq, 2));
       Row("day", 93, "Today", DoubleToString(today, 2), today >= 0 ? clrLime : clrTomato);
