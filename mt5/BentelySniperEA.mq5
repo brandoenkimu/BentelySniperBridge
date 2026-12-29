@@ -28,6 +28,9 @@ input double InpBasketStart  = 0.5;     // Basket trail starts at this profit (%
 input double InpBasketGive   = 30;      // Close all if this % of peak basket profit is lost
 
 input group "Sniper entries, profit locking and exits"
+input bool   InpFastEntry    = false;   // Enter inside the candle on a momentum breakout
+input double InpTargetPct    = 10;      // Position profit (% of equity) that starts tight trailing (0 = off)
+input double InpTargetLock   = 0.8;     // Share of profit locked once the target is reached
 input int    InpSweepBars    = 12;      // Bars used to find liquidity sweeps and breakouts
 input double InpLockStart    = 0.8;     // ATR profit at which profit locking starts
 input double InpLockPct      = 0.5;     // Share of the gain to lock (0 to 0.9)
@@ -70,7 +73,7 @@ color calColor[4];
 datetime calRead = 0;
 CTrade trade;
 int hFast, hSlow, hPull, hRsi, hAtr;
-datetime lastBar = 0, newsChecked = 0;
+datetime fastBar = 0, lastBar = 0, newsChecked = 0;
 int dayEntries = 0, entryDay = 0;
 bool paused = false, minimized = false;
 int newsState = 0, newsBias = 0;       // state: 0 normal, 1 blocked, 2 reaction
@@ -189,6 +192,25 @@ void Stats()
       perf[k] = StringFormat("%.2f  |  %d  |  %.0f%%", pl[k], n[k], n[k] > 0 ? 100.0 * w[k] / n[k] : 0);
 }
 
+bool Gates(double atr)
+{
+   if(!IsDemo() && !InpAllowLive) { gStatus = "LIVE account: trading disabled"; return false; }
+   if(Halted())                   { gStatus = "Daily loss limit hit"; return false; }
+   if(paused)                     { gStatus = "Paused"; return false; }
+   MqlDateTime now;
+   TimeToStruct(TimeTradeServer(), now);
+   if(entryDay != now.day_of_year) { entryDay = now.day_of_year; dayEntries = 0; }
+   if(gHold > 0 && now.hour >= InpCloseHour) { gStatus = "Day finished"; return false; }
+   if(dayEntries >= InpMaxPerDay) { gStatus = "Daily entry limit reached"; return false; }
+   bool tester = (bool)MQLInfoInteger(MQL_TESTER);
+   if(!tester && (siteOk == 0 || TimeLocal() - siteOk > 600)) { gStatus = "Subscription: " + siteState; return false; }
+   if(InpHeadlineBlock && siteRisk) { gStatus = "Risky headline: waiting"; return false; }
+   if(newsState == 1)             { gStatus = "Waiting for news to pass"; return false; }
+   if(SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID) > atr * InpMaxSpreadATR)
+                                  { gStatus = "Spread too wide"; return false; }
+   return true;
+}
+
 void OnTick()
 {
    DailyGuard();
@@ -199,24 +221,12 @@ void OnTick()
    ManageBasket();
 
    datetime bar = iTime(_Symbol, gTF, 0);
+   if(InpFastEntry && bar != fastBar && bar == lastBar) FastEntry(atr, bar);
    if(bar == lastBar) return;
    lastBar = bar;
    CheckNews();
 
-   if(!IsDemo() && !InpAllowLive) { gStatus = "LIVE account: trading disabled"; return; }
-   if(Halted())                   { gStatus = "Daily loss limit hit"; return; }
-   if(paused)                     { gStatus = "Paused"; return; }
-   MqlDateTime now;
-   TimeToStruct(TimeTradeServer(), now);
-   if(entryDay != now.day_of_year) { entryDay = now.day_of_year; dayEntries = 0; }
-   if(gHold > 0 && now.hour >= InpCloseHour) { gStatus = "Day finished"; return; }
-   if(dayEntries >= InpMaxPerDay) { gStatus = "Daily entry limit reached"; return; }
-   bool tester = (bool)MQLInfoInteger(MQL_TESTER);
-   if(!tester && (siteOk == 0 || TimeLocal() - siteOk > 600)) { gStatus = "Subscription: " + siteState; return; }
-   if(InpHeadlineBlock && siteRisk) { gStatus = "Risky headline: waiting"; return; }
-   if(newsState == 1)             { gStatus = "Waiting for news to pass"; return; }
-   if(SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID) > atr * InpMaxSpreadATR)
-                                  { gStatus = "Spread too wide"; return; }
+   if(!Gates(atr)) return;
 
    int dir = (newsState == 2) ? NewsSignal() : TrendSignal();
    if(dir == 0 && newsState == 0 && InpFollowSignal && siteAge <= 2 * PeriodSeconds(gTF) / 60)
@@ -227,6 +237,20 @@ void OnTick()
    if(InpUseSignal && siteAge <= 3 * PeriodSeconds(gTF) / 60 && ((dir > 0 && siteSignal == "sell") || (dir < 0 && siteSignal == "buy")))
       { gStatus = "Website signal disagrees"; return; }
    if(dir != 0) Enter(dir, atr);
+}
+
+// Breakout with momentum in the trend direction, without waiting for the close. One per candle.
+void FastEntry(double atr, datetime bar)
+{
+   double f = Val(hFast, 1), sl = Val(hSlow, 1), o = iOpen(_Symbol, gTF, 0), c = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   int dir = 0;
+   if(f > sl && c - o > atr * 0.6 && c > iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, InpSweepBars, 1))) dir = 1;
+   if(f < sl && o - c > atr * 0.6 && c < iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, InpSweepBars, 1))) dir = -1;
+   if(dir == 0 || f <= 0 || sl <= 0 || newsState != 0 || !Gates(atr)) return;
+   if(InpUseSignal && siteAge <= 3 * PeriodSeconds(gTF) / 60 && siteSignal == (dir > 0 ? "sell" : "buy")) return;
+   fastBar = bar;
+   entryReason = "EA: fast breakout";
+   Enter(dir, atr);
 }
 
 double Val(int handle, int shift)
@@ -409,7 +433,11 @@ int BaseEntries()
 {
    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING) return 1;
    double eq = AccountInfoDouble(ACCOUNT_EQUITY);
-   return eq < InpSmallEquity ? 1 : eq < InpBigEquity ? 2 : 3;
+   int orders = eq < InpSmallEquity ? 1 : eq < InpBigEquity ? 2 : 3;
+   if(!GlobalVariableCheck(GV("base"))) GlobalVariableSet(GV("base"), eq);
+   double base = GlobalVariableGet(GV("base"));
+   if(base > 0 && eq >= base * 2) orders += (int)MathFloor(MathLog(eq / base) / MathLog(2.0));
+   return (int)MathMin(orders, 5);
 }
 
 // Two adds normally, one more after three winning closes in a row
@@ -485,9 +513,17 @@ void ManageStops(double atr)
       if(gain >= atr * InpBE_ATR)      locked = spread * 2;
       if(gain >= atr * InpLockStart)   locked = MathMax(locked, gain * MathMin(InpLockPct, 0.9));
       if(gain >= atr * InpTrailStart)  locked = MathMax(locked, gain - atr * InpTrail_ATR);
+      // Target reached: keep the trade open, lock most of the profit and push the take profit out
+      bool extend = false;
+      if(InpTargetPct > 0 && gain > 0 && PositionGetDouble(POSITION_PROFIT) >= AccountInfoDouble(ACCOUNT_EQUITY) * InpTargetPct / 100.0)
+      {
+         locked = MathMax(locked, gain * MathMin(InpTargetLock, 0.95));
+         if((tp - price) * d < atr) { tp = NormalizeDouble(price + d * atr * 2, _Digits); extend = true; }
+      }
       if(locked < 0 || gain - locked <= minGap) continue;
       double target = NormalizeDouble(open + d * locked, _Digits);
-      if(sl == 0 || (target - sl) * d > atr * 0.05) trade.PositionModify(ticket, target, tp);
+      if(sl != 0 && (target - sl) * d <= atr * 0.05) { if(!extend) continue; target = sl; }
+      trade.PositionModify(ticket, target, tp);
    }
 }
 
