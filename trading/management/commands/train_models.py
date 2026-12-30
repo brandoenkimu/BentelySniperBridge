@@ -8,6 +8,17 @@ from trading.modelinfo import MODEL_INFO
 from trading.models import ModelRun, PriceBar, WatchedSymbol
 
 
+CURRENCIES = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD", "SEK", "NOK", "DKK", "SGD", "HKD", "ZAR",
+              "MXN", "TRY", "PLN", "CNH", "HUF", "CZK", "KES"}
+METALS = {"XAU", "XAG", "XPT", "XPD"}
+
+
+def is_fx_or_metal(base, quote):
+    """Uses the currencies the broker reports, so any naming works (GOLD, EURUSD.m, #XAUUSD)."""
+    base, quote = base.upper(), quote.upper()
+    return base != quote and quote in CURRENCIES and (base in CURRENCIES or base in METALS)
+
+
 class Command(BaseCommand):
     help = "Train and evaluate models with walk-forward testing, and record the results (shown on the Models page)."
 
@@ -19,6 +30,8 @@ class Command(BaseCommand):
         parser.add_argument("--step", type=int, default=100)
         parser.add_argument("--csv", help="CSV file with a 'close' column (for example exported from MT5)")
         parser.add_argument("--synthetic", action="store_true", help="Evaluate on made-up data: one random, one with a planted edge")
+        parser.add_argument("--broker", action="store_true", help="Every forex and metal symbol from the open MT5 terminal")
+        parser.add_argument("--bars", type=int, default=3000, help="Candles per symbol with --broker")
         parser.add_argument("--publish", action="store_true", help="Show the results to members on the Models page")
 
     def handle(self, *args, **options):
@@ -49,6 +62,8 @@ class Command(BaseCommand):
         tf = options["timeframe"]
         if options["synthetic"]:
             return [("SYNTH-RANDOM", tf, "synthetic", synthetic_series("random")), ("SYNTH-PLANTED", tf, "synthetic", synthetic_series("planted"))]
+        if options["broker"]:
+            return self._broker(options["symbol"], tf, options["bars"])
         if options["csv"]:
             frame = pd.read_csv(options["csv"])
             if "close" not in frame.columns:
@@ -62,4 +77,32 @@ class Command(BaseCommand):
                 sets.append((symbol, tf, "db", pd.DataFrame({"close": [r[1] for r in rows]}, index=[r[0] for r in rows])))
         if not sets:
             raise CommandError("No price bars found. Connect an agent first, or try --synthetic or --csv.")
+        return sets
+
+    def _broker(self, only, timeframe, count):
+        """Candles read straight from the logged-in MT5 terminal on this PC."""
+        try:
+            import MetaTrader5 as mt5
+        except ImportError:
+            raise CommandError("Install it first: pip install -r requirements-bridge.txt (Windows only).")
+        if not mt5.initialize():
+            raise CommandError(f"Open MT5 and log in first: {mt5.last_error()}")
+        sets = []
+        try:
+            frame_code = getattr(mt5, f"TIMEFRAME_{timeframe}", None)
+            if frame_code is None:
+                raise CommandError(f"Unknown timeframe '{timeframe}'.")
+            names = [only] if only else [s.name for s in mt5.symbols_get() or [] if is_fx_or_metal(s.currency_base, s.currency_profit)]
+            for name in names:
+                rates = mt5.copy_rates_from_pos(name, frame_code, 1, count) if mt5.symbol_select(name, True) else None
+                if rates is None or len(rates) < 700:
+                    self.stderr.write(f"{name}: skipped, not enough history")
+                    continue
+                sets.append((name, timeframe, "mt5", pd.DataFrame({"close": rates["close"]},
+                                                                  index=pd.to_datetime(rates["time"], unit="s"))))
+        finally:
+            mt5.shutdown()
+        if not sets:
+            raise CommandError("No forex or metal history found on this broker.")
+        self.stdout.write(f"Evaluating {len(sets)} symbols...")
         return sets

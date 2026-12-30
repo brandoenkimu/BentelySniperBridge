@@ -20,6 +20,7 @@ from . import headlines, warehouse
 from .entitlements import allowed_models, resolve_model
 from .models import BrokerAccount, EquitySnapshot, PriceBar, Signal, Trade, WatchedSymbol
 from core.errors import record_error
+from telegram_bot import menu
 from telegram_bot.notify import notify_user
 
 TIMEFRAMES = {"M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1"}
@@ -191,8 +192,12 @@ def signals(request, account, body):
         price=_number(body, "price", low=0), bar_time=bar_time, model=str(body.get("model", ""))[:40],
         reason=str(body.get("reason", ""))[:300],
     )
-    if direction != "hold":
-        _alert(account.user, f"{signal.symbol} {signal.timeframe}: {direction.upper()} (P(up) {signal.probability_up:.2f}). Model output, not advice.", "signal")
+    before = (Signal.objects.filter(account=account, symbol=signal.symbol, timeframe=signal.timeframe)
+              .exclude(pk=signal.pk).order_by("-created_at").values_list("direction", flat=True).first())
+    if direction != "hold" or before in ("buy", "sell"):  # also say when a buy or sell drops back to hold
+        label = direction.upper() if direction != "hold" else f"HOLD (was {before.upper()})"
+        _alert(account.user, f"{menu.category(signal.timeframe)} | {signal.symbol} {signal.timeframe}: {label} at {signal.price:g} "
+                             f"(P(up) {signal.probability_up:.2f}). Model output, not advice.", "signal")
     return JsonResponse({"ok": True, "id": signal.pk}, status=201)
 
 

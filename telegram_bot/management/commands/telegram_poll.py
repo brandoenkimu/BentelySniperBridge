@@ -16,7 +16,7 @@ class Command(BaseCommand):
         offset = None
         try:
             while True:
-                result = api_call("getUpdates", {"timeout": 25, "offset": offset, "allowed_updates": ["message"]}, timeout=40)
+                result = api_call("getUpdates", {"timeout": 25, "offset": offset, "allowed_updates": ["message", "callback_query"]}, timeout=40)
                 for update in (result or {}).get("result", []):
                     offset = update["update_id"] + 1
                     reply = handle_update(update)

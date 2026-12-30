@@ -218,13 +218,15 @@ class PaidAccessTests(TestCase):
             self.assertEqual(data["symbols"][0]["model"], expected, role)
 
     @mock.patch("trading.api.notify_user")
-    def test_signals_and_trades_alert_the_owner_but_holds_do_not(self, notify):
+    def test_signals_and_trades_alert_the_owner_but_repeated_holds_do_not(self, notify):
         user = User.objects.create_user("ann", password="x", role="regular")
         _, token = make_account(user)
         sig = {"symbol": "EURUSD", "timeframe": "H1", "probability_up": 0.7, "price": 1.1}
         self.post(token, "signals", dict(sig, direction="buy"))
-        self.post(token, "signals", dict(sig, direction="hold"))
-        self.assertEqual(notify.call_count, 1)
+        self.post(token, "signals", dict(sig, direction="hold"))  # buy dropped to hold: one notice
+        self.post(token, "signals", dict(sig, direction="hold"))  # still holding: silent
+        self.assertEqual(notify.call_count, 2)
+        self.assertIn("HOLD (was BUY)", notify.call_args.args[1])
         self.assertEqual(notify.call_args.args[2], "signal")
         self.post(token, "trades", {"symbol": "EURUSD", "side": "buy", "volume": 0.1, "entry_price": 1.1, "stop_loss": 1.09, "ticket": 5})
         self.assertEqual(notify.call_args.args[2], "trade")

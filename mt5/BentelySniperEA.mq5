@@ -6,7 +6,7 @@
 input group "Safety"
 input bool   InpAllowLive    = false;   // Allow trading on a LIVE account
 input long   InpMagic        = 20261228;
-input double InpDailyLossPct = 3.0;     // Daily loss limit %: close EA trades, stop for the day
+input double InpDailyLossPct = 0;       // Daily loss limit % (0 = off, you stop it yourself)
 input double InpMaxSpreadATR = 0.20;    // Max spread as a fraction of ATR
 
 input group "Lot sizing"
@@ -33,6 +33,14 @@ input double InpVolMult      = 1.3;     // Volume must be this many times the 20
 input bool   InpHoldForTarget = true;   // Hold for the equity step: no early profit exits
 input bool   InpNoLimit      = true;    // While winning, keep adding protected positions
 input double InpMinMargin    = 300;     // No more adds below this margin level %
+input bool   InpOHLC         = true;    // OHLC structure method: M5 and M15 aligned, attach to M1
+input bool   InpRunner       = true;    // OHLC: no fixed target, the trailing ladder exits
+input bool   InpBreakout     = false;   // OHLC: also enter a breakout without waiting for a retest
+input double InpZoneVolume   = 1.0;     // OHLC: entry candle volume against its 20-bar average
+input double InpLadderPct    = 5;       // Lock account gains in steps of this % (0 = off)
+input bool   InpUseModel     = true;    // Skip setups the trained setup model scores poorly
+input double InpMinRR        = 1.5;     // OHLC: skip unless the target is this many times the risk
+input int    InpTFAgree      = 2;       // How many of M15, M30, H1 must agree (0 = off, 3 = all)
 input bool   InpFollowTrend  = true;    // Only trade the way price is moving now
 input bool   InpCutOnBreak   = true;    // Close a losing trade when structure breaks against it
 input bool   InpStraddle     = false;   // Breakout straddle: buy stop + sell stop with fast trailing
@@ -43,7 +51,7 @@ input bool   InpConfirm      = true;    // Wait for the next candle to confirm a
 input double InpSpikeATR     = 2.5;     // A candle this many ATR wide is a spike: do not chase
 input int    InpSpikeWait    = 3;       // Candles to stand aside after a spike
 input bool   InpReversalExit = true;    // Close profitable trades when reversal signs appear
-input double InpStepPct      = 10;      // Bank all profit each time equity grows this % (0 = off)
+input double InpStepPct      = 0;      // Bank all profit each time equity grows this % (0 = off)
 input bool   InpFastEntry    = false;   // Enter inside the candle on a momentum breakout
 input double InpTargetPct    = 10;      // Position profit (% of equity) that starts tight trailing (0 = off)
 input double InpTargetLock   = 0.8;     // Share of profit locked once the target is reached
@@ -57,8 +65,8 @@ input double InpExitRSI      = 85;      // Take profit when RSI is this stretche
 
 input group "Intraday scalping"
 input bool   InpFollowSignal = true;    // Also enter on a fresh website model signal
-input int    InpCloseHour    = 22;      // Server hour: close everything, no new entries
-input int    InpMaxPerDay    = 20;      // Max entries per day on this chart
+input int    InpCloseHour    = 24;      // Server hour to stop and close (24 = trade all day)
+input int    InpMaxPerDay    = 0;       // Max entries per day on this chart (0 = no limit)
 
 input group "News"
 input bool   InpUseNews      = true;
@@ -74,6 +82,9 @@ input bool   InpHeadlineBlock = true;    // Pause entries on a risky central ban
 input int    InpPanelY        = 75;      // Panel distance from top (below one-click buttons)
 
 #define P "BSB_"
+ENUM_TIMEFRAMES highTF[3] = {PERIOD_M15, PERIOD_M30, PERIOD_H1};
+int highFast[3], highSlow[3];
+
 ENUM_TIMEFRAMES gTF, gTrend;
 double gSL, gTP;
 int gHold;              // minutes, 0 = no limit
@@ -89,6 +100,11 @@ color calColor[4];
 datetime calRead = 0;
 CTrade trade;
 int hFast, hSlow, hPull, hRsi, hAtr;
+struct Structure { int trend; double zoneLow, zoneHigh, breaker; };
+struct Setup { ulong ticket; datetime when; double f[6]; double riskMoney; };
+Setup setups[];
+Structure s5, s15;
+datetime usedZone = 0;
 double smcStop = 0, obHigh = 0, obLow = 0;
 int obDir = 0, smcDir = 0, pendingDir = 0;
 string smcWhy = "";
@@ -120,6 +136,11 @@ bool Ours(long magic) { return magic >= InpMagic && magic < InpMagic + 100000; }
 int OnInit()
 {
    SetMode();
+   for(int i = 0; i < 3; i++)
+   {
+      highFast[i] = iMA(_Symbol, highTF[i], 20, 0, MODE_EMA, PRICE_CLOSE);
+      highSlow[i] = iMA(_Symbol, highTF[i], 50, 0, MODE_EMA, PRICE_CLOSE);
+   }
    hFast = iMA(_Symbol, gTrend, 50, 0, MODE_EMA, PRICE_CLOSE);
    hSlow = iMA(_Symbol, gTrend, 200, 0, MODE_EMA, PRICE_CLOSE);
    hPull = iMA(_Symbol, gTF, 20, 0, MODE_EMA, PRICE_CLOSE);
@@ -137,7 +158,7 @@ int OnInit()
    return INIT_SUCCEEDED;
 }
 
-void OnDeinit(const int reason) { EventKillTimer(); DeletePending(); ChartSetInteger(0, CHART_MOUSE_SCROLL, true); ObjectsDeleteAll(0, P); }
+void OnDeinit(const int reason) { WriteSetups(); EventKillTimer(); DeletePending(); ChartSetInteger(0, CHART_MOUSE_SCROLL, true); ObjectsDeleteAll(0, P); }
 void OnTimer() { DailyGuard(); CheckNews(); FlushCloses(); ReadCalendar(); SyncSite(); Stats(); Draw(); }
 
 int Http(string method, string path, string body, string &reply)
@@ -253,7 +274,7 @@ bool Gates(double atr)
    TimeToStruct(TimeTradeServer(), now);
    if(entryDay != now.day_of_year) { entryDay = now.day_of_year; dayEntries = 0; }
    if(gHold > 0 && now.hour >= InpCloseHour) { gStatus = "Day finished"; return false; }
-   if(dayEntries >= InpMaxPerDay && !(InpNoLimit && AccountInfoDouble(ACCOUNT_EQUITY) > GlobalVariableGet(GV("eq")))) { gStatus = "Daily entry limit reached"; return false; }
+   if(InpMaxPerDay > 0 && dayEntries >= InpMaxPerDay && !(InpNoLimit && AccountInfoDouble(ACCOUNT_EQUITY) > GlobalVariableGet(GV("eq")))) { gStatus = "Daily entry limit reached"; return false; }
    bool tester = (bool)MQLInfoInteger(MQL_TESTER);
    if(!tester && (siteOk == 0 || TimeLocal() - siteOk > 600)) { gStatus = "Subscription: " + siteState; return false; }
    if(InpHeadlineBlock && siteRisk) { gStatus = "Risky headline: waiting"; return false; }
@@ -263,11 +284,247 @@ bool Gates(double atr)
    return true;
 }
 
+// Protected highs/lows: a close beyond them sets the trend, the wick at the origin is the zone
+Structure ReadStructure(ENUM_TIMEFRAMES tf)
+{
+   Structure st = {0, 0, 0, 0};
+   MqlRates r[];
+   int n = CopyRates(_Symbol, tf, 0, 300, r);       // oldest first, last one still forming
+   if(n < 50) return st;
+   double hi = r[0].high, lo = r[0].low;
+   int lastBear = 0, lastBull = 0;
+   bool pulled = false;
+   for(int i = 1; i < n - 1; i++)
+   {
+      bool bull = r[i].close > r[i].open;
+      int dir = r[i].close > hi ? 1 : r[i].close < lo ? -1 : 0;
+      if(dir != 0 && (dir != st.trend || pulled))
+      {
+         int m = dir > 0 ? lastBear : lastBull;     // the external candle that started the break
+         for(int k = m; k <= i; k++)
+            if(dir > 0 ? r[k].low < r[m].low : r[k].high > r[m].high) m = k;
+         st.breaker = dir > 0 ? hi : lo;     // broken level, now expected to flip its role
+         st.trend = dir; pulled = false;
+         st.zoneLow  = dir > 0 ? r[m].low : MathMax(r[m].open, r[m].close);
+         st.zoneHigh = dir > 0 ? MathMin(r[m].open, r[m].close) : r[m].high;
+         if(dir > 0) { hi = r[i].high; lo = r[m].low; } else { lo = r[i].low; hi = r[m].high; }
+      }
+      else if(st.trend > 0) { if(!bull) pulled = true; if(!pulled) hi = MathMax(hi, r[i].high); }
+      else if(st.trend < 0) { if(bull) pulled = true;  if(!pulled) lo = MathMin(lo, r[i].low); }
+      else { hi = MathMax(hi, r[i].high); lo = MathMin(lo, r[i].low); }
+      if(bull) lastBull = i; else lastBear = i;
+   }
+   return st;
+}
+
+// Nearest M15 resistance (for buys) or support (for sells) that price has not closed through
+double Target(int d, double price)
+{
+   MqlRates r[];
+   int n = CopyRates(_Symbol, PERIOD_M15, 0, 300, r);
+   double best = 0, beyond = d > 0 ? 0 : DBL_MAX;    // furthest close seen since each candle
+   for(int i = n - 2; i > 0; i--)
+   {
+      double edge = d > 0 ? MathMax(r[i].open, r[i].close) : MathMin(r[i].open, r[i].close);
+      double tip = d > 0 ? r[i].high : r[i].low;
+      bool opposite = (r[i].close - r[i].open) * d < 0;
+      bool fresh = d > 0 ? beyond <= tip : beyond >= tip;
+      if(opposite && fresh && (edge - price) * d > 0 && (best == 0 || (edge - best) * d < 0)) best = edge;
+      beyond = d > 0 ? MathMax(beyond, r[i].close) : MathMin(beyond, r[i].close);
+   }
+   return best;
+}
+
+// Entry: both timeframes agree, the last candle dips into an M5 wick zone and closes back in trend
+void OhlcEntry(double atr)
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--) if(Mine(i)) { gStatus = "Managing trade"; return; }
+   int d = s5.trend;
+   if(d == 0 || s15.trend != d) { gStatus = "Waiting: M5 and M15 not aligned"; return; }
+   double o = iOpen(_Symbol, gTF, 1), c = iClose(_Symbol, gTF, 1);
+   double tip = d > 0 ? iLow(_Symbol, gTF, 1) : iHigh(_Symbol, gTF, 1);
+   if((c - o) * d <= 0 || (c - iClose(_Symbol, gTF, 2)) * d <= 0) { gStatus = "Aligned: waiting for rejection candle"; return; }
+   MqlRates m[];
+   ArraySetAsSeries(m, true);
+   if(CopyRates(_Symbol, PERIOD_M5, 0, 8, m) < 8) return;
+   double far = 0; datetime zone = 0; string why = "";
+   for(int i = 1; i <= 6 && zone == 0; i++)         // OLHC support / OHLC resistance of recent M5 candles
+   {
+      if((m[i].close - m[i].open) * d <= 0) continue;
+      double edge = m[i].open, end = d > 0 ? m[i].low : m[i].high;
+      if((edge - tip) * d >= 0 && (c - end) * d > 0) { zone = m[i].time; far = end; why = "retest of M5 wick"; }
+   }
+   double protEdge = d > 0 ? s5.zoneHigh : s5.zoneLow, protEnd = d > 0 ? s5.zoneLow : s5.zoneHigh;
+   if(zone == 0 && (protEdge - tip) * d >= 0 && (c - protEnd) * d > 0) { zone = m[1].time; far = protEnd; why = "retest of protected level"; }
+   double atr5 = atr * 2.2;
+   // Breaker: the broken level retested from the other side
+   if(zone == 0 && MathAbs(tip - s5.breaker) < atr5 * 0.25 && (c - s5.breaker) * d > 0) { zone = m[1].time; far = tip; why = "breaker retest"; }
+   // Equal lows (or highs): a level that held twice and is being defended again
+   if(zone == 0)
+   {
+      double level = d > 0 ? iLow(_Symbol, PERIOD_M5, iLowest(_Symbol, PERIOD_M5, MODE_LOW, 30, 4))
+                           : iHigh(_Symbol, PERIOD_M5, iHighest(_Symbol, PERIOD_M5, MODE_HIGH, 30, 4));
+      if(MathAbs(tip - level) < atr5 * 0.2 && (c - level) * d > 0) { zone = m[1].time; far = tip; why = "equal level held"; }
+   }
+   if(zone == 0 && InpBreakout)
+   {
+      double edge = d > 0 ? iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, InpSweepBars, 2))
+                          : iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, InpSweepBars, 2));
+      if((c - edge) * d > 0 && MathAbs(c - o) > atr * 0.6) { zone = m[1].time; far = tip; why = "breakout"; }
+   }
+   if(zone == 0) { gStatus = "Aligned: waiting for a zone retest"; return; }
+   double average = 0;
+   for(int i = 2; i < 22; i++) average += (double)Vol(i) / 20.0;
+   double volume = average > 0 ? (double)Vol(1) / average : 1;
+   if(volume < InpZoneVolume) { gStatus = "Zone hit, volume too low"; return; }
+   if(zone == usedZone) return;
+   if(InpUseSignal && siteAge <= 10 && siteSignal == (d > 0 ? "sell" : "buy")) { gStatus = "Model signal disagrees"; return; }
+
+   double price = SymbolInfoDouble(_Symbol, d > 0 ? SYMBOL_ASK : SYMBOL_BID);
+   double risk = MathMax((price - far) * d + atr * 0.5, atr * 1.5);
+   double sl = NormalizeDouble(price - d * risk, _Digits);
+   double tp = Target(d, price);
+   if(tp != 0 && (tp - price) * d < risk * InpMinRR) { gStatus = "Skipped: M15 level too close"; return; }
+   if(tp == 0) tp = price + d * risk * 3;
+   tp = InpRunner ? 0 : NormalizeDouble(tp, _Digits);
+   Setup next;
+   MqlDateTime t;
+   TimeToStruct(TimeTradeServer(), t);
+   double range = iHigh(_Symbol, gTF, 1) - iLow(_Symbol, gTF, 1), slow = 0;
+   for(int i = 1; i <= 50; i++) slow += (iHigh(_Symbol, gTF, i) - iLow(_Symbol, gTF, i)) / 50.0;
+   next.f[0] = risk / atr;                                             // stop size
+   next.f[1] = volume;                                                 // volume
+   next.f[2] = range > 0 ? (MathMin(o, c) - iLow(_Symbol, gTF, 1) - (iHigh(_Symbol, gTF, 1) - MathMax(o, c))) * d / range : 0;
+   next.f[3] = slow > 0 ? atr / slow : 1;                              // volatility
+   next.f[4] = MathSin(t.hour * 2 * M_PI / 24);                        // session
+   next.f[5] = (price - (d > 0 ? s5.zoneHigh : s5.zoneLow)) * d / atr; // distance from protected level
+   if(InpUseModel && !ModelAllows(next.f)) { gStatus = "Setup model: low score, skipped"; usedZone = zone; return; }
+   double lots = Lots(d, price, sl, 1.0);
+   if(lots <= 0) { gStatus = "Account too small for this stop"; return; }
+   if(!(d > 0 ? trade.Buy(lots, _Symbol, 0, sl, tp, "OHLC") : trade.Sell(lots, _Symbol, 0, sl, tp, "OHLC")))
+   { Print("Order failed: ", trade.ResultRetcodeDescription()); return; }
+   usedZone = zone; dayEntries++;
+   double loss = 0;
+   if(OrderCalcProfit(d > 0 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, _Symbol, lots, price, sl, loss))
+   {
+      int size = ArraySize(setups);
+      next.ticket = trade.ResultOrder(); next.when = TimeTradeServer(); next.riskMoney = MathAbs(loss);
+      ArrayResize(setups, size + 1);
+      setups[size] = next;
+   }
+   GlobalVariableSet(GV("r" + (string)trade.ResultOrder()), risk);
+   entryReason = "OHLC: M5 and M15 aligned, " + why;
+   Notify(StringFormat("%s %s %.2f lots, stop %s, target %s. %s", _Symbol, d > 0 ? "BUY" : "SELL", lots,
+          DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), entryReason));
+}
+
+// Let winners run: breakeven at 1R, trail M5 lows/highs from 2R, leave if M5 structure flips
+void OhlcManage()
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      if(!Mine(i)) continue;
+      ulong ticket = PositionGetInteger(POSITION_TICKET);
+      int d = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? 1 : -1;
+      if(s5.trend == -d) { exitReason = "M5 structure flipped"; trade.PositionClose(ticket); continue; }
+      double open = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL);
+      double price = SymbolInfoDouble(_Symbol, d > 0 ? SYMBOL_BID : SYMBOL_ASK);
+      double risk = GlobalVariableGet(GV("r" + (string)ticket));
+      if(risk <= 0 || (price - open) * d < risk) continue;
+      // M1 reversal: once 1R ahead, a close through the last five candles banks the trade
+      double back = d > 0 ? iLow(_Symbol, gTF, iLowest(_Symbol, gTF, MODE_LOW, 5, 2))
+                          : iHigh(_Symbol, gTF, iHighest(_Symbol, gTF, MODE_HIGH, 5, 2));
+      if((iClose(_Symbol, gTF, 1) - back) * d < 0) { exitReason = "M1 reversal, profit banked"; trade.PositionClose(ticket); continue; }
+      // Ladder: breakeven at 1R, then lock 1R at 2R, 2R at 3R and so on
+      int steps = (int)MathFloor((price - open) * d / risk);
+      double spread = SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      double target = open + d * (steps >= 2 ? (steps - 1) * risk : spread);
+      if(steps >= 2)
+      {
+         double swing = d > 0 ? iLow(_Symbol, PERIOD_M5, iLowest(_Symbol, PERIOD_M5, MODE_LOW, 3, 1))
+                              : iHigh(_Symbol, PERIOD_M5, iHighest(_Symbol, PERIOD_M5, MODE_HIGH, 3, 1));
+         if((swing - target) * d > 0) target = swing;
+      }
+      target = NormalizeDouble(target, _Digits);
+      if((target - sl) * d > _Point && (price - target) * d > SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point)
+         trade.PositionModify(ticket, target, PositionGetDouble(POSITION_TP));
+   }
+}
+
+// Account ladder: at +5%, +10%, +15% ... the floor moves up, half a step behind
+void EquityLadder()
+{
+   if(InpLadderPct <= 0) return;
+   double eq = AccountInfoDouble(ACCOUNT_EQUITY), base = GlobalVariableGet(GV("ladder"));
+   if(base <= 0) { GlobalVariableSet(GV("ladder"), eq); GlobalVariableSet(GV("rung"), 0); return; }
+   double rung = GlobalVariableGet(GV("rung")), step = InpLadderPct / 100.0;
+   double reached = MathFloor((eq / base - 1) / step);
+   if(reached > rung) { GlobalVariableSet(GV("rung"), reached); rung = reached; }
+   if(rung >= 1 && eq <= base * (1 + (rung - 0.5) * step))
+   {
+      exitReason = "Account profit floor";
+      CloseAll();
+      GlobalVariableSet(GV("ladder"), AccountInfoDouble(ACCOUNT_EQUITY));
+      GlobalVariableSet(GV("rung"), 0);
+   }
+}
+
+// Weights written by mt5/train_setups.py: threshold, bias, then one weight per feature
+bool ModelAllows(const double &f[])
+{
+   int h = FileOpen("bsb_model_" + _Symbol + ".txt", FILE_READ | FILE_TXT | FILE_ANSI | FILE_COMMON);
+   if(h == INVALID_HANDLE) return true;
+   string part[];
+   int n = StringSplit(FileReadString(h), ',', part);
+   FileClose(h);
+   if(n != 8) return true;
+   double z = StringToDouble(part[1]);
+   for(int i = 0; i < 6; i++) z += StringToDouble(part[i + 2]) * f[i];
+   return 1.0 / (1.0 + MathExp(-z)) >= StringToDouble(part[0]);
+}
+
+// What each setup looked like and what it earned after costs, in units of the money risked
+void WriteSetups()
+{
+   if(ArraySize(setups) == 0) return;
+   int h = FileOpen("bsb_setups_" + _Symbol + ".csv", FILE_READ | FILE_WRITE | FILE_TXT | FILE_ANSI | FILE_COMMON);
+   if(h == INVALID_HANDLE) return;
+   if(MQLInfoInteger(MQL_TESTER)) { FileClose(h); h = FileOpen("bsb_setups_" + _Symbol + ".csv", FILE_WRITE | FILE_TXT | FILE_ANSI | FILE_COMMON); }
+   else FileSeek(h, 0, SEEK_END);
+   for(int i = 0; i < ArraySize(setups); i++)
+   {
+      if(PositionSelectByTicket(setups[i].ticket) || !HistorySelectByPosition(setups[i].ticket)) continue;
+      double net = 0;
+      for(int k = HistoryDealsTotal() - 1; k >= 0; k--)
+      {
+         ulong deal = HistoryDealGetTicket(k);
+         net += HistoryDealGetDouble(deal, DEAL_PROFIT) + HistoryDealGetDouble(deal, DEAL_SWAP) + HistoryDealGetDouble(deal, DEAL_COMMISSION);
+      }
+      string line = (string)(long)setups[i].when;
+      for(int j = 0; j < 6; j++) line += "," + DoubleToString(setups[i].f[j], 5);
+      FileWriteString(h, line + "," + DoubleToString(net / setups[i].riskMoney, 4) + "\r\n");
+   }
+   FileClose(h);
+}
+
 void OnTick()
 {
    DailyGuard();
    double atr = Val(hAtr, 1);
    if(atr <= 0) return;
+   if(InpOHLC)
+   {
+      OhlcManage();
+      EquityLadder();
+      datetime closedBar = iTime(_Symbol, gTF, 0);
+      if(closedBar == lastBar) return;
+      lastBar = closedBar;
+      s5 = ReadStructure(PERIOD_M5);
+      s15 = ReadStructure(PERIOD_M15);
+      CheckNews();
+      if(Gates(atr)) OhlcEntry(atr);
+      return;
+   }
    if(InpStraddle) { TimeExits(); Straddle(atr); return; }
    ManageStops(atr);                    // always protect open trades, even when paused
    TimeExits();
@@ -593,7 +850,7 @@ void Enter(int dir, double atr)
    if(InpSMC && smcDir == dir && smcStop > 0) dist = MathMax(atr * 0.5, (price - smcStop) * dir + atr * 0.2);
    double sl = NormalizeDouble(price - dir * MathMin(dist, atr * (InpSMC ? 4 : 3)), _Digits);
    double tp = InpHoldForTarget ? 0 : NormalizeDouble(price + dir * atr * gTP, _Digits);
-   if(!WithMarket(dir)) { gStatus = "Price is moving the other way: skipped"; return; }
+   if(!WithMarket(dir)) { gStatus = "Against M15/M30/H1 or current move: skipped"; return; }
    // Total risk per signal stays the same; bigger accounts split it into more orders
    int orders = count > 0 ? 1 : BaseEntries();
    double factor = count > 0 ? InpAddFactor : 1.0;
@@ -669,8 +926,33 @@ void ManageBasket()
 }
 
 // Price must be on the right side of a rising/falling average, and the higher timeframe not against it
+
+// +1 up, -1 down, 0 unclear: a break of the last 5 candles wins, otherwise the moving averages
+int Bias(int i)
+{
+   double close = iClose(_Symbol, highTF[i], 1);
+   if(close > iHigh(_Symbol, highTF[i], iHighest(_Symbol, highTF[i], MODE_HIGH, 5, 2))) return 1;
+   if(close < iLow(_Symbol, highTF[i], iLowest(_Symbol, highTF[i], MODE_LOW, 5, 2))) return -1;
+   double fast = Val(highFast[i], 1), slow = Val(highSlow[i], 1);
+   if(fast <= 0 || slow <= 0) return 0;
+   if(close > slow && fast > slow) return 1;
+   if(close < slow && fast < slow) return -1;
+   return 0;
+}
+
+bool HigherAgree(int d)
+{
+   int agree = 0;
+   for(int i = 0; i < 3; i++) if(Bias(i) == d) agree++;
+   return agree >= InpTFAgree;
+}
+
+string Side(int t) { return t > 0 ? "up" : t < 0 ? "down" : "none"; }
+string Arrow(int i) { int b = Bias(i); return b > 0 ? "up" : b < 0 ? "down" : "flat"; }
+
 bool WithMarket(int d)
 {
+   if(!HigherAgree(d)) return false;
    if(!InpFollowTrend) return true;
    double now = Val(hPull, 1), before = Val(hPull, 4), higher = Val(hFast, 1);
    double close = iClose(_Symbol, gTF, 1);
@@ -730,6 +1012,7 @@ void Straddle(double atr)
    {
       double entry = NormalizeDouble((d > 0 ? ask : bid) + d * gap, _Digits);
       double sl = NormalizeDouble(entry - d * stop, _Digits);
+      if(!HigherAgree(d)) continue;
       double lots = Lots(d, entry, sl, 1.0);
       if(lots <= 0) { gStatus = "Account too small for this stop"; continue; }
       bool ok = d > 0 ? trade.BuyStop(lots, entry, _Symbol, sl) : trade.SellStop(lots, entry, _Symbol, sl);
@@ -839,7 +1122,8 @@ void DailyGuard()
       GlobalVariableSet(GV("eq"), eq);
       GlobalVariableSet(GV("halt"), 0);
    }
-   if(eq <= GlobalVariableGet(GV("eq")) * (1 - InpDailyLossPct / 100.0)) GlobalVariableSet(GV("halt"), 1);
+   if(InpDailyLossPct <= 0) GlobalVariableSet(GV("halt"), 0);
+   else if(eq <= GlobalVariableGet(GV("eq")) * (1 - InpDailyLossPct / 100.0)) GlobalVariableSet(GV("halt"), 1);
    if(Halted()) { CloseAll(); return; }  // retried until everything is closed
    // Profit ladder: bank everything each time equity climbs a step, then aim for the next step
    if(InpStepPct <= 0) return;
@@ -942,8 +1226,6 @@ void Draw()
    Text("title", 22, 6, "BENTELY SNIPER", clrGold, 11);
    Box("up", 154, 6, 24, 20, C'65,88,165', OBJ_BUTTON, ShortToString(0x25B2), clrWhite, 8);
    Box("dn", 182, 6, 24, 20, C'65,88,165', OBJ_BUTTON, ShortToString(0x25BC), clrWhite, 8);
-   Box("mode", 212, 6, 94, 20, IsDemo() ? C'0,110,130' : C'200,40,40', OBJ_BUTTON,
-       IsDemo() ? "DEMO" : (InpAllowLive ? "REAL MONEY" : "REAL: LOCKED"), clrWhite, 8);
    Box("min", 312, 4, 30, 24, C'65,88,165', OBJ_BUTTON, minimized ? "+" : "-");
    if(!minimized)
    {
@@ -952,16 +1234,15 @@ void Draw()
          if(Mine(i)) { n++; pl += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP); vol += PositionGetDouble(POSITION_VOLUME); }
       double eq = AccountInfoDouble(ACCOUNT_EQUITY), today = eq - GlobalVariableGet(GV("eq"));
 
-      long mode = AccountInfoInteger(ACCOUNT_TRADE_MODE);
-      Section("a", 38, (mode == ACCOUNT_TRADE_MODE_DEMO ? "DEMO" : mode == ACCOUNT_TRADE_MODE_CONTEST ? "CONTEST" : "REAL") +
-              " #" + (string)AccountInfoInteger(ACCOUNT_LOGIN) + "  |  " + gModeName + " " + StringSubstr(EnumToString(gTF), 7));
+      Section("a", 38, "ACCOUNT #" + (string)AccountInfoInteger(ACCOUNT_LOGIN) + "  |  " + gModeName + " " + StringSubstr(EnumToString(gTF), 7));
       Row("bal", 59, "Balance", DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2));
       Row("eq", 76, "Equity", DoubleToString(eq, 2));
       Row("day", 93, "Today", DoubleToString(today, 2), today >= 0 ? clrLime : clrTomato);
       Row("pos", 110, "Positions", StringFormat("%d  (%.2f lots)", n, vol));
       Row("pl", 127, "Open P/L", DoubleToString(pl, 2), pl >= 0 ? clrLime : clrTomato);
 
-      Section("m", 148, "MARKET");
+      Section("m", 148, InpOHLC ? "STRUCTURE  M5 " + Side(s5.trend) + "  M15 " + Side(s15.trend)
+              : "TREND  M15 " + Arrow(0) + "  M30 " + Arrow(1) + "  H1 " + Arrow(2));
       Row("spr", 169, "Spread", (string)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD) + " points");
       Row("web", 186, "Website", siteState, siteState == "connected" ? clrLime : clrOrange);
       Row("mod", 203, "Model", siteModel);

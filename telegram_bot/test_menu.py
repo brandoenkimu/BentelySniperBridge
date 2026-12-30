@@ -1,0 +1,17 @@
+from unittest import mock
+
+from django.test import TestCase
+
+from accounts.models import User
+
+from . import bot, menu
+
+
+class MenuTests(TestCase):
+    def test_coloured_buttons_and_button_press(self):
+        self.assertEqual({b["style"] for row in menu.keyboard() for b in row}, {"primary", "success"})
+        User.objects.create_superuser("tg", "t@x.com", "pw-123456789", telegram_chat_id="55")
+        query = {"callback_query": {"id": "1", "data": "swing", "message": {"chat": {"id": 55, "type": "private"}}}}
+        with mock.patch.object(bot, "send_message") as send, mock.patch.object(bot, "api_call"):
+            bot.handle_update(query)
+        self.assertIn("swing", send.call_args.args[0].lower())

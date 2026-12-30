@@ -27,7 +27,7 @@ class Command(BaseCommand):
         site = (options["site_url"] or "").rstrip("/")
         if not site.startswith("https://"):
             raise CommandError("Telegram needs a public https address. Pass --site-url https://yourdomain.com (or set SITE_URL).")
-        payload = {"url": f"{site}/telegram/webhook/", "allowed_updates": ["message"]}
+        payload = {"url": f"{site}/telegram/webhook/", "allowed_updates": ["message", "callback_query"]}
         if settings.TELEGRAM_WEBHOOK_SECRET:
             payload["secret_token"] = settings.TELEGRAM_WEBHOOK_SECRET
         self.stdout.write(f"setWebhook: {api_call('setWebhook', payload)}")

@@ -19,12 +19,15 @@ def api_call(method, payload=None, timeout=10):
         return None
 
 
-def send_message(text, chat_id=None):
+def send_message(text, chat_id=None, buttons=None):
     """Send plain text. Returns True on success. Does nothing without a token and a chat."""
     target = chat_id or settings.TELEGRAM_CHAT_ID
     if not settings.TELEGRAM_BOT_TOKEN or not target:
         return False
-    result = api_call("sendMessage", {"chat_id": target, "text": text, "disable_web_page_preview": True})
+    payload = {"chat_id": target, "text": text, "disable_web_page_preview": True}
+    if buttons:
+        payload["reply_markup"] = {"inline_keyboard": buttons}
+    result = api_call("sendMessage", payload)
     return bool(result and result.get("ok"))
 
 
@@ -36,4 +39,6 @@ def notify_user(user, text, kind="signal"):
         return False
     if kind == "trade" and not user.notify_trades:
         return False
-    return send_message(text, chat_id=user.telegram_chat_id)
+    from .menu import keyboard  # here to avoid an import cycle
+
+    return send_message(text, chat_id=user.telegram_chat_id, buttons=keyboard())

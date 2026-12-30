@@ -100,7 +100,7 @@ class CommandTests(TestCase):
 
     def test_free_users_are_pointed_to_pricing(self, send):
         self.assertIn("/pricing/", handle_update(update("/status")))
-        self.assertIn("free Starter", handle_update(update("/plan")))
+        self.assertIn("free level", handle_update(update("/plan")))
 
     def test_paid_users_get_signals_accounts_and_plan(self, send):
         grant_subscription(self.user, Plan.objects.get(code="regular"))
