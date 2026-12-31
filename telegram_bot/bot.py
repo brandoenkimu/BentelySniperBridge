@@ -44,6 +44,10 @@ def _button_press(query):
         reply = _reply("/plan", "", chat_id, "")
     elif not user.has_paid_access:
         reply = f"That needs a paid plan. See plans: {_site('/pricing/')}"
+    elif key == "setups":
+        reply = menu.setups_text(user)
+    elif key == "results":
+        reply = menu.results_text(user)
     elif key == "open":
         reply = menu.open_text(user)
     elif key in menu.GROUPS:

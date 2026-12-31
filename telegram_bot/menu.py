@@ -1,7 +1,7 @@
 """Coloured buttons and the signal lists behind them."""
 from django.utils import timezone
 
-from trading import warehouse
+from trading import results, warehouse
 from trading.models import Trade
 
 GROUPS = {"scalp": ("Scalping", ("M1", "M5")), "intraday": ("Intraday", ("M15", "M30", "H1")),
@@ -15,6 +15,7 @@ def _button(text, data, style):
 def keyboard():
     return [[_button("\u26a1 Scalping", "scalp", "primary"), _button("\U0001F4C8 Intraday", "intraday", "primary")],
             [_button("\U0001F30A Swing", "swing", "primary"), _button("\U0001F3DB Position", "position", "primary")],
+            [_button("\U0001F3AF Latest setups", "setups", "danger"), _button("\U0001F4B0 Results", "results", "danger")],
             [_button("\U0001F7E2 Open trades", "open", "success"), _button("\U0001F464 My plan", "plan", "success")]]
 
 
@@ -33,6 +34,21 @@ def signals_text(user, key):
     rows = [f"{icons[s.direction]}  {s.symbol} {s.timeframe}  @ {s.price:g}  p_up {s.probability_up:.2f}  "
             f"({int((timezone.now() - s.created_at).total_seconds() // 60)}m ago)" for s in list(latest.values())[:12]]
     return f"{name} signals (model output, not advice):\n" + "\n".join(rows)
+
+
+def setups_text(user):
+    rows = warehouse.signals_for(user).filter(model="EA setup vote").order_by("-created_at")[:5]
+    if not rows:
+        return "No setups yet. The EA posts one when price reacts at an external high or low."
+    return "Latest setups:\n\n" + "\n\n".join(f"{s.direction.upper()} {s.symbol} {s.timeframe} ({s.created_at:%d %b %H:%M} UTC)\n{s.reason}"
+                                             for s in rows)
+
+
+def results_text(user):
+    r = results.summary(warehouse.trades_for(user))
+    if not r["closed"]:
+        return "No closed trades recorded yet."
+    return f"Closed trades: {r['closed']}\nNet result: {r['net']:+.2f}\nWin rate: {r['win_rate']:.0f}%"
 
 
 def open_text(user):

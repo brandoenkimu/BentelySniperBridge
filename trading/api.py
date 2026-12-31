@@ -197,7 +197,8 @@ def signals(request, account, body):
     if direction != "hold" or before in ("buy", "sell"):  # also say when a buy or sell drops back to hold
         label = direction.upper() if direction != "hold" else f"HOLD (was {before.upper()})"
         _alert(account.user, f"{menu.category(signal.timeframe)} | {signal.symbol} {signal.timeframe}: {label} at {signal.price:g} "
-                             f"(P(up) {signal.probability_up:.2f}). Model output, not advice.", "signal")
+                             f"(P(up) {signal.probability_up:.2f}). {signal.reason + '. ' if signal.model == 'EA setup vote' else ''}"
+                             f"Model output, not advice.", "signal")
     return JsonResponse({"ok": True, "id": signal.pk}, status=201)
 
 

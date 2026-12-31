@@ -1,4 +1,6 @@
-"""Teach the EA which of YOUR setups tended to pay. Run on the PC with MT5:  python mt5/train_setups.py XAUUSD
+"""Delete older bsb_setups_*.csv files after updating the EA: the columns changed.
+
+Teach the EA which of YOUR setups tended to pay. Run on the PC with MT5:  python mt5/train_setups.py XAUUSD
 
 First run Strategy Tester with InpUseModel=false over a long period: the EA writes the setup file.
 The model is saved only if it improves results on newer trades it never saw.
