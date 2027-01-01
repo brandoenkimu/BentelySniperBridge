@@ -50,6 +50,8 @@ input ENUM_TIMEFRAMES InpMssTF = PERIOD_M5;  // Chart model: timeframe that must
 input double InpGoldFrom     = 0.618;   // Chart model: premium / discount zone starts at this Fib retracement
 input int    InpRejectBars   = 24;      // Chart model: M5 candles in which the level must have been touched
 input bool   InpUseVote      = true;    // Ask the model voter (mt5/voter.py) about each live setup
+input bool   InpM5Confirm    = true;    // Never enter until M5 structure has turned the same way
+input bool   InpRetest       = true;    // Higher external reached, lower structure shifts: enter on the retest
 input bool   InpAlignSetup   = true;    // M5 + M15 external zones aligned: enter on an M5 reversal pattern
 input bool   InpAlignOnly    = false;   // Trade ONLY the aligned M5 + M15 setup
 input double InpModelRR      = 1.5;     // Chart model: minimum reward to risk
@@ -206,6 +208,18 @@ string Field(string text, string key)
    return "";
 }
 
+// Every position the terminal still holds, so the website can clear ones already closed
+string Tickets()
+{
+   string list = "";
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      ulong t = PositionGetTicket(i);
+      if(t > 0) list += (list == "" ? "" : ",") + (string)t;
+   }
+   return list;
+}
+
 // Signals, headlines and the subscription check, plus account tracking on the website
 void SyncSite()
 {
@@ -222,9 +236,9 @@ void SyncSite()
    siteAge = (int)StringToInteger(Field(r, "age")); headline = Field(r, "headline");
    siteRisk = Field(r, "risk") == "1";
    for(int i = 0; i < 5; i++) feed[i] = Field(r, "n" + (string)i);
-   Http("POST", "snapshot", StringFormat("{\"balance\":%.2f,\"equity\":%.2f,\"open_positions\":%d,\"leverage\":%d,\"currency\":\"%s\",\"demo\":%s}",
+   Http("POST", "snapshot", StringFormat("{\"balance\":%.2f,\"equity\":%.2f,\"open_positions\":%d,\"leverage\":%d,\"currency\":\"%s\",\"demo\":%s,\"tickets\":[%s]}",
         AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY), PositionsTotal(),
-        (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoString(ACCOUNT_CURRENCY), IsDemo() ? "true" : "false"), r);
+        (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoString(ACCOUNT_CURRENCY), IsDemo() ? "true" : "false", Tickets()), r);
 }
 
 void Notify(string message)
@@ -1070,6 +1084,35 @@ void ModelEntry()
          }
       }
    }
+   // Price reached a higher timeframe external level, the timeframe below shifted structure from it,
+   // and now retests that move: golden zone, breaker block, or the external candle that caused the break
+   double range5 = 0;
+   for(int i = 1; i <= 14; i++) range5 += (iHigh(_Symbol, PERIOD_M5, i) - iLow(_Symbol, PERIOD_M5, i)) / 14.0;
+   for(int k = 0; k < 4 && d == 0 && InpRetest && !InpAlignOnly; k++)
+   {
+      Structure leg = st[k + 1];
+      int a = leg.trend;
+      if(a == 0 || leg.extTime == 0) continue;
+      double inner = 0, outer = 0; datetime when = 0;
+      if(st[k].trend == a) inner = a > 0 ? st[k].zoneHigh : st[k].zoneLow;
+      else if(!SwingWick(tfs[k], a, inner, outer, when)) continue;
+      double origin = a > 0 ? leg.extLow : leg.extHigh;
+      if((inner - origin) * a < 0) continue;                           // the move did not start at that level
+      if(GlobalVariableCheck(TGV("u" + (string)(long)leg.extTime + (a > 0 ? "B" : "S")))) continue;
+      double swing = Swing(leg, tfs[k + 1], a), gold = swing + (origin - swing) * InpGoldFrom;
+      double reach = a > 0 ? iLow(_Symbol, PERIOD_M5, iLowest(_Symbol, PERIOD_M5, MODE_LOW, 3, 1))
+                           : iHigh(_Symbol, PERIOD_M5, iHighest(_Symbol, PERIOD_M5, MODE_HIGH, 3, 1));
+      if((iClose(_Symbol, PERIOD_M5, 1) - origin) * a <= 0) continue;  // level failed
+      string level = "";
+      if((gold - reach) * a >= 0) level = "golden zone";
+      else if(MathAbs(reach - leg.breaker) <= range5 * 0.25) level = "breaker block";
+      else if(((a > 0 ? leg.extHigh : leg.extLow) - reach) * a >= 0) level = "external candle";
+      if(level == "") { waiting = names[k + 1] + " shifted: waiting for the retest"; continue; }
+      string pattern = Reversal(PERIOD_M5, a);
+      if(pattern == "") { waiting = names[k + 1] + " " + level + ": waiting for a reversal candle"; continue; }
+      d = a; id = leg.extTime; withTrend = true; stopAt = origin; target = swing;
+      why = names[k + 1] + " retest of " + level + " from " + names[k] + " external, " + pattern;
+   }
    for(int k = 0; k < 5 && d == 0 && !InpAlignOnly; k++)
    {
       int trend = st[k].trend, minutes = PeriodSeconds(tfs[k]) / 60;
@@ -1103,6 +1146,8 @@ void ModelEntry()
       }
    }
    if(d == 0) { gStatus = "Chart model: " + waiting; return; }
+   if(InpM5Confirm && s5.trend != d)
+      { gStatus = d > 0 ? "Waiting for M5 to break its external high" : "Waiting for M5 to break its external low"; return; }
    if(InpUseSignal && siteAge <= 10 && siteSignal == (d > 0 ? "sell" : "buy")) { gStatus = "Model signal disagrees"; return; }
    string used = TGV("u" + (string)(long)id + (d > 0 ? "B" : "S"));
 

@@ -78,6 +78,8 @@ def _reply(command, argument, chat_id, username):
     if command == "/plan":
         subs = list(user.subscriptions.filter(expires_at__gt=timezone.now()).select_related("plan"))
         if not subs:
+            if user.has_paid_access:  # level set by an administrator, without a dated subscription
+                return f"You have {user.effective_role_display} access, set by the administrator."
             return f"You are on the free level. See plans: {_site('/pricing/')}"
         best = max(subs, key=lambda s: s.expires_at)
         return f"{user.effective_role_display} plan, active until {best.expires_at:%d %b %Y}."

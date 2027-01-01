@@ -17,3 +17,7 @@ class MenuTests(TestCase):
         self.assertIn("swing", send.call_args.args[0].lower())
         self.assertIn("No setups yet", menu.setups_text(User.objects.get(username="tg")))
         self.assertIn("No closed trades", menu.results_text(User.objects.get(username="tg")))
+
+    def test_plan_set_by_admin_is_not_free(self):
+        User.objects.create_user("adm-set", password="pw-123456789", role="vvip", telegram_chat_id="77")
+        self.assertNotIn("free level", bot._reply("/plan", "", "77", ""))

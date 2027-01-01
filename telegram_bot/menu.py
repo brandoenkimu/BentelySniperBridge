@@ -55,5 +55,5 @@ def open_text(user):
     trades = Trade.objects.filter(account__user=user, closed_at__isnull=True)[:10]
     if not trades:
         return "No trades are open."
-    return "Holding:\n" + "\n".join(f"{t.side.upper()} {t.volume} {t.symbol} from {t.entry_price:g}, stop at entry "
-                                     f"{t.stop_loss:g} ({t.mode})" for t in trades)
+    return "Holding:\n" + "\n".join(f"{t.side.upper()} {t.volume} {t.symbol} from {t.entry_price:g}, first stop "
+                                     f"{t.stop_loss:g}" for t in trades)

@@ -153,6 +153,11 @@ def snapshot(request, account, body):
     if isinstance(body.get("demo"), bool):
         account.kind = BrokerAccount.Kind.DEMO if body["demo"] else BrokerAccount.Kind.LIVE
         fields.append("kind")
+    tickets = body.get("tickets")
+    if isinstance(tickets, list) and all(isinstance(t, int) for t in tickets):
+        # Anything recorded as open that MT5 no longer holds was closed while nobody was reporting
+        (Trade.objects.filter(account=account, closed_at__isnull=True, created_at__lt=timezone.now() - timedelta(minutes=2))
+         .exclude(ticket__in=tickets).update(closed_at=timezone.now(), close_reason="Closed, result not reported"))
     account.save(update_fields=fields)
     return JsonResponse({"ok": True}, status=201)
 

@@ -2,7 +2,7 @@
 
 
 def summary(trades):
-    rows = list(trades.filter(closed_at__isnull=False).order_by("closed_at").values("symbol", "profit", "closed_at"))
+    rows = list(trades.filter(closed_at__isnull=False, profit__isnull=False).order_by("closed_at").values("symbol", "profit", "closed_at"))
     wins = [r["profit"] for r in rows if (r["profit"] or 0) > 0]
     lost = -sum(r["profit"] for r in rows if (r["profit"] or 0) < 0)
     symbols, days = {}, {}

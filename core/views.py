@@ -1,5 +1,8 @@
 from trading import results
 import csv
+from trading.entitlements import allowed_models
+from trading.modelinfo import MODEL_INFO
+from trading.models import ModelRun
 from datetime import timedelta
 
 from django.contrib import messages
@@ -108,7 +111,14 @@ def dashboard(request):
         "equity": warehouse.equity_series(selected),
         "account": selected.label if selected else "",
     }
+    board = []
+    for name in allowed_models(user):
+        best = (ModelRun.objects.filter(model=name, signals__gte=200).exclude(source="synthetic")
+                .order_by("-hit_rate").first())
+        board.append((MODEL_INFO[name]["label"], best))
+    board.sort(key=lambda row: -(row[1].hit_rate or 0) if row[1] else 0)
     return render(request, "core/dashboard.html", {
+        "model_board": board,
         "accounts": accounts,
         "selected": selected,
         "accounts_online": sum(1 for a in accounts if a.status == "online"),
