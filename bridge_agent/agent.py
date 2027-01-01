@@ -42,10 +42,10 @@ class Api:
         return response.json()
 
     def get(self, path):
-        return self._check(self.session.get(self.base + path, timeout=20))
+        return self._check(self.session.get(self.base + path, timeout=60))
 
     def post(self, path, payload):
-        return self._check(self.session.post(self.base + path, json=payload, timeout=20))
+        return self._check(self.session.post(self.base + path, json=payload, timeout=60))
 
 
 class Mt5Adapter:

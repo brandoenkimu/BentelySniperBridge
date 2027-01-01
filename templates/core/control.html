@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Control panel | {{ BRAND_NAME }}{% endblock %}
+{% block content %}
+<div class="container section console"><span class="eyebrow">Administration</span><h1 class="sec-title mb-3">Control panel</h1>
+<span class="live-pill {% if not online %}on{% endif %}">Worker {{ online|yesno:"online,offline" }}</span>
+{% if not online %}<p class="text-secondary">Start <code>python manage.py worker</code> on the PC or VPS that runs MT5. Jobs wait in the queue until it is online.</p>{% endif %}
+<datalist id="symbols">{% for s in symbols %}<option value="{{ s }}">{% endfor %}</datalist>
+<form class="panel add-row" method="post" action="{% url 'core:control_action' %}">{% csrf_token %}<input type="hidden" name="kind" value="train">
+  <b class="align-self-center">Train and test</b><input class="form-control" name="symbol" list="symbols" placeholder="Symbol (empty = all)">
+  <select class="form-select" name="timeframe">{% for t in timeframes %}<option>{{ t }}</option>{% endfor %}</select><button class="btn btn-gold">Run training</button></form>
+<form class="panel add-row" method="post" action="{% url 'core:control_action' %}">{% csrf_token %}<input type="hidden" name="kind" value="agent">
+  <b class="align-self-center">Signal agent</b><select class="form-select" name="interval">{% for i in intervals %}<option value="{{ i }}" {% if i == 60 %}selected{% endif %}>every {{ i }} seconds</option>{% endfor %}</select><button class="btn btn-gold">Start agent</button></form>
+<form class="panel add-row" method="post" action="{% url 'core:control_action' %}">{% csrf_token %}<input type="hidden" name="kind" value="voter">
+  <b class="align-self-center">Model voter</b><input class="form-control" name="symbol" list="symbols" placeholder="Symbol" required><button class="btn btn-gold">Start voter</button></form>
+<p class="small text-secondary">The agent follows the symbols and timeframes in <a href="{% url 'core:console_tab' 'symbols' %}">Watched symbols</a>. The voter learns from the setup file a Strategy Tester run writes.</p>
+{% for j in jobs %}<div class="panel p-3 mb-2"><div class="d-flex justify-content-between flex-wrap gap-2">
+  <b>{{ j.kind|title }} {{ j.symbol }} {{ j.timeframe }}</b><span>{{ j.status|title }} · {{ j.created_at|date:"d M H:i" }}</span>
+  {% if j.status == "running" or j.status == "queued" %}<form method="post" action="{% url 'core:control_action' %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" name="stop" value="{{ j.pk }}">Stop</button></form>{% endif %}</div>
+  {% if j.log %}<details><summary>Output</summary><pre class="small">{{ j.log }}</pre></details>{% endif %}</div>{% empty %}<p>No jobs yet.</p>{% endfor %}
+</div>
+{% endblock %}

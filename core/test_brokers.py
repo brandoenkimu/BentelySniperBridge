@@ -21,7 +21,7 @@ class BrokerAccountTests(TestCase):
         self.assertEqual(account.currency, "USD")
         self.assertNotIn("bsb_", account.token_hash)
         again = self.client.get(reverse("core:broker_detail", args=[account.pk]))
-        self.assertNotContains(again, "bsb_" + "x")  # token text is gone
+        self.assertNotRegex(again.content.decode(), r"bsb_[A-Za-z0-9_-]{20,}")  # only the short hint is shown
         self.assertNotContains(again, "Your connection token")
 
     def test_account_limits_follow_the_role(self):

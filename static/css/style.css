@@ -445,3 +445,5 @@ footer{background:var(--bg)}
 .console .stat{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(145deg,rgba(242,194,48,.08),rgba(13,21,38,.9));transition:transform .25s}
 .console .stat:hover{transform:translateY(-4px)}.console .stat::after{content:"";position:absolute;left:0;top:0;width:100%;height:3px;background:var(--grad)}
 .console .table tbody tr{transition:background .2s}.console .table th{color:var(--muted);text-transform:uppercase;font-size:.72rem;letter-spacing:.08em}
+.cookie-note{position:fixed;left:12px;right:12px;bottom:12px;z-index:1080;max-width:640px;margin:auto;padding:.8rem 1rem;border:1px solid var(--line);border-radius:14px;background:rgba(13,21,38,.97);display:flex;gap:1rem;align-items:center;justify-content:space-between}
+.cookie-note[hidden]{display:none}.console pre{white-space:pre-wrap;max-height:260px;overflow:auto}

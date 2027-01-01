@@ -114,7 +114,9 @@
           </a>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="{% url 'core:profile' %}"><i class="bi bi-person-gear"></i><span><b>Profile</b></span></a></li>
-            {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:console' %}"><i class="bi bi-sliders"></i><span><b>Admin dashboard</b></span></a></li>{% endif %}
+            {% if user.is_admin_role %}<li><a class="dropdown-item" href="{% url 'core:console' %}"><i class="bi bi-sliders"></i><span><b>Admin dashboard</b></span></a></li>
+            <li><a class="dropdown-item" href="{% url 'core:control' %}"><i class="bi bi-cpu"></i><span><b>Control panel</b></span></a></li>{% endif %}
+            <li><a class="dropdown-item" href="{% url 'core:sessions' %}"><i class="bi bi-shield-lock"></i><span><b>Sessions</b></span></a></li>
             {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i><span><b>Django admin</b></span></a></li>{% endif %}
             <li>
               <form method="post" action="{% url 'accounts:logout' %}" class="px-2 pt-2">{% csrf_token %}
@@ -243,5 +245,8 @@
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/main.js' %}" defer></script>
 {% block scripts %}{% endblock %}
+<div id="cookie-note" class="cookie-note" hidden>We use only the cookies needed to keep you signed in and secure. <button class="btn btn-gold btn-sm" type="button">OK</button></div>
+<script>(function(){var n=document.getElementById("cookie-note");if(document.cookie.indexOf("cookie_ok=1")<0){n.hidden=false}
+n.querySelector("button").onclick=function(){document.cookie="cookie_ok=1; max-age=31536000; path=/; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");n.hidden=true}})();</script>
 </body>
 </html>

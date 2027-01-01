@@ -168,19 +168,18 @@ def bars(request, account, body):
     items = body.get("bars")
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_BARS:
         raise ApiError(f"'bars' must be a list of 1 to {MAX_BARS} items")
-    saved = 0
+    rows = {}
     for item in items:
         if not isinstance(item, dict):
             raise ApiError("each bar must be an object")
-        PriceBar.objects.update_or_create(
-            symbol=symbol, timeframe=timeframe, time=_time(item.get("time")),
-            defaults={
-                "open": _number(item, "open"), "high": _number(item, "high"),
-                "low": _number(item, "low"), "close": _number(item, "close"),
-                "volume": _number(item, "volume", required=False) or 0.0,
-            },
-        )
-        saved += 1
+        when = _time(item.get("time"))
+        rows[when] = PriceBar(symbol=symbol, timeframe=timeframe, time=when, open=_number(item, "open"),
+                              high=_number(item, "high"), low=_number(item, "low"), close=_number(item, "close"),
+                              volume=_number(item, "volume", required=False) or 0.0)
+    # One statement for the whole batch: a row at a time took longer than the agent waits
+    PriceBar.objects.bulk_create(rows.values(), update_conflicts=True, unique_fields=["symbol", "timeframe", "time"],
+                                 update_fields=["open", "high", "low", "close", "volume"])
+    saved = len(items)
     scored = warehouse.evaluate_signals(symbol, timeframe)
     return JsonResponse({"ok": True, "saved": saved, "signals_scored": scored}, status=201)
 
